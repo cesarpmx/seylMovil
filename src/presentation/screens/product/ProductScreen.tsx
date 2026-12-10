@@ -3,13 +3,13 @@ import {
   ScrollView,
   Text,
   TextInput,
-  TouchableOpacity,
+  Pressable,
   View,
   StyleSheet,
   Alert,
 } from 'react-native';
 import { MainLayout } from '../../layouts/MainLayout';
-import { Button, Layout } from '@ui-kitten/components';
+import { Icon, Layout } from '@ui-kitten/components';
 import { MyIcon } from '../../components/ui/MyIcon';
 import { useAuthStore } from '../../store/modules/useModulesStore';
 import { SelectEmpresa } from '../../components/ui/SelectEmpresa';
@@ -21,10 +21,9 @@ import {
 import { postProductoImagen } from '../../../actions/products/post-productoImagen';
 import { launchCamera, launchImageLibrary, ImageLibraryOptions, CameraOptions } from 'react-native-image-picker';
 import { LoadingScreen } from '../loading/LoadingScreen';
-import BottonTabBar from '../../components/ui/BottonTabBar';
 import { Products } from '../../../domain/entities/products';
-import ProductCard from '../../components/productos/ProductCard';
 import ProductDetailModal from './ProductDetailModal';
+import { T } from '../../theme/theme';
 // import QRCodeScanner from 'react-native-qrcode-scanner'; // no usado aquí; incompatible con new arch
 // import { RNCamera } from 'react-native-camera'; // deprecada, crashea con RN 0.76 new arch
 // import RNMail from "react-native-smtp-mail"; // temporalmente deshabilitado para simulador
@@ -402,165 +401,143 @@ export const ProductScreen = () => {
     console.log(`Código escaneado: ${code}`);
   };
 
+  const primero = page * PAGE_SIZE + 1;
+  const ultimo = page * PAGE_SIZE + products.length;
+
   return (
-
-
-
     <MainLayout title="Central de Productos" subTitle="Almacén">
-
-      {isCameraActive && isScannerVisible ? (
-
+      {isCameraActive && isScannerVisible && (
         <ModalCodeScanner
-
           onCodeScanned={handleCodeScanned}
           isCameraActive={isCameraActive}
           visible={isScannerVisible}
           onClose={() => setScannerVisible(false)}
         />
-      ) : (
-        <Text
-          style={{
-            textAlign: 'center',
-            color: '#fff',
-            fontSize: 16,
-          }}
-        >
-          {scannedCode
-            ? `Código escaneado: ${scannedCode}`
-            : 'Cámara desactivada'}
-        </Text>
       )}
 
-      <Layout style={{flex: 1, backgroundColor: '#F8FAFC'}}>
+      <Layout style={styles.screen}>
         <ScrollView
-          style={{flex: 1}}
-          contentContainerStyle={{paddingHorizontal: 16, paddingBottom: 24}}
+          style={styles.screen}
+          contentContainerStyle={styles.scroll}
           keyboardShouldPersistTaps="handled">
-          <View style={styles.container}>
-            {/* Header */}
-            <View style={styles.pageHeader}>
-              <View style={styles.pageHeaderIcon}>
-                <MyIcon name="search-outline" size={22} white />
-              </View>
-              <View style={{flex: 1}}>
-                <Text style={styles.pageTitle}>Buscar producto</Text>
-                <Text style={styles.pageSubtitle}>
-                  Consulta el catálogo por empresa
-                </Text>
-              </View>
-            </View>
+          {/* Consulta: empresa + clave/descripción en un solo bloque */}
+          <View style={styles.consulta}>
+            <SelectEmpresa
+              empresas={empresas}
+              onSelect={handleEmpresaSelect}
+              editableEmpresa={editableEmpresa}
+              hasError={empresaError}
+            />
 
-            {/* Search card */}
-            <View style={styles.searchCard}>
-              <View style={{marginBottom: 12}}>
-                <SelectEmpresa
-                  empresas={empresas}
-                  onSelect={handleEmpresaSelect}
-                  editableEmpresa={editableEmpresa}
-                  hasError={empresaError}
+            <View style={styles.buscador}>
+              <View style={styles.campo}>
+                <MyIcon name="search-outline" size={18} />
+                <TextInput
+                  style={styles.input}
+                  placeholder="Clave o descripción"
+                  placeholderTextColor={T.faint}
+                  value={descripcion}
+                  onChangeText={setDescripcion}
+                  onSubmitEditing={e => handleSearch(e?.nativeEvent?.text ?? descripcion)}
+                  returnKeyType="search"
+                  autoCorrect={false}
+                  blurOnSubmit={false}
                 />
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Escanear código con la cámara"
+                  onPress={abrirCamara}
+                  hitSlop={6}
+                  style={({pressed}) => [styles.escanear, pressed && styles.presionado]}>
+                  <Icon name="camera-outline" fill={T.accent} style={styles.icono} />
+                </Pressable>
               </View>
 
-              <View style={styles.searchInputRow}>
-                <View style={styles.inputWrap}>
-                  <MyIcon name="search-outline" size={18} />
-                  <TextInput
-                    style={styles.input}
-                    placeholder="Buscar por descripción..."
-                    placeholderTextColor="#94A3B8"
-                    value={descripcion}
-                    onChangeText={setDescripcion}
-                    onSubmitEditing={e =>
-                      handleSearch(e?.nativeEvent?.text ?? descripcion)
-                    }
-                    returnKeyType="search"
-                    blurOnSubmit={false}
-                  />
-                </View>
-
-                <TouchableOpacity
-                  activeOpacity={0.85}
-                  style={styles.cameraButton}
-                  onPress={abrirCamara}>
-                  <MyIcon name="camera-outline" size={22} white />
-                </TouchableOpacity>
-              </View>
-
-              <BottonTabBar
-                onSearchPress={handleSearch}
-                onAddPress={() => console.log('Add Press Botton')}
-                onDeletePress={() => console.log('Delete Press Botton')}
-                buttonVisibility={{
-                  search: true,
-                  add: false,
-                  delete: false,
-                }}
-              />
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Buscar productos"
+                accessibilityState={{busy: isLoading, disabled: isLoading}}
+                disabled={isLoading}
+                onPress={() => handleSearch()}
+                style={({pressed}) => [
+                  styles.buscar,
+                  pressed && styles.presionado,
+                  isLoading && styles.deshabilitado,
+                ]}>
+                <Text style={styles.buscarTexto} numberOfLines={1}>
+                  Buscar
+                </Text>
+              </Pressable>
             </View>
+          </View>
 
-            {isLoading ? (
-              <LoadingScreen />
-            ) : products.length > 0 ? (
-              <>
-                <View style={styles.resultsHeader}>
-                  <View style={styles.countBadge}>
-                    <Text style={styles.countBadgeText}>{totalRecs}</Text>
-                  </View>
-                  <Text style={styles.resultsText}>
-                    Mostrando {page * PAGE_SIZE + 1}–
-                    {page * PAGE_SIZE + products.length}
+          {isLoading ? (
+            <LoadingScreen />
+          ) : products.length > 0 ? (
+            <>
+              <View style={styles.conteo}>
+                <Text style={styles.conteoTexto}>
+                  <Text style={styles.conteoFuerte}>
+                    {primero}–{ultimo}
+                  </Text>{' '}
+                  de {totalRecs} productos
+                </Text>
+                {descripcion.trim() ? (
+                  <Text style={styles.conteoFiltro} numberOfLines={1}>
+                    “{descripcion.trim()}”
                   </Text>
-                </View>
+                ) : null}
+              </View>
 
+              {/* Una tarjeta por producto, separadas para distinguirlas de un vistazo */}
+              <View style={styles.lista}>
                 {products.map(product => (
-                  <ProductCard
+                  <FilaProducto
                     key={product.prdid}
                     product={product}
                     onPress={handleProductPress}
                   />
                 ))}
-
-                <View style={styles.paginationContainer}>
-                  <TouchableOpacity
-                    activeOpacity={0.85}
-                    style={[
-                      styles.pageButton,
-                      (page <= 0 || isLoading) && styles.pageButtonDisabled,
-                    ]}
-                    disabled={page <= 0 || isLoading}
-                    onPress={handlePrevPage}>
-                    <Text style={styles.pageButtonText}>‹ Anterior</Text>
-                  </TouchableOpacity>
-                  <View style={styles.pageInfoWrap}>
-                    <Text style={styles.pageInfoNumber}>{page + 1}</Text>
-                    {totalPages > 0 && (
-                      <Text style={styles.pageInfoTotal}>de {totalPages}</Text>
-                    )}
-                  </View>
-                  <TouchableOpacity
-                    activeOpacity={0.85}
-                    style={[
-                      styles.pageButton,
-                      (!hasMore || isLoading) && styles.pageButtonDisabled,
-                    ]}
-                    disabled={!hasMore || isLoading}
-                    onPress={handleNextPage}>
-                    <Text style={styles.pageButtonText}>Siguiente ›</Text>
-                  </TouchableOpacity>
-                </View>
-              </>
-            ) : (
-              <View style={styles.emptyState}>
-                <View style={styles.emptyIconWrap}>
-                  <MyIcon name="cube-outline" size={32} />
-                </View>
-                <Text style={styles.emptyTitle}>Sin productos</Text>
-                <Text style={styles.emptySubtitle}>
-                  Selecciona una empresa y realiza tu búsqueda.
-                </Text>
               </View>
-            )}
-          </View>
+
+              {(page > 0 || hasMore) && (
+                <View style={styles.paginacion}>
+                  <BotonPagina
+                    icon="arrow-ios-back-outline"
+                    label="Página anterior"
+                    disabled={page <= 0 || isLoading}
+                    onPress={handlePrevPage}
+                  />
+                  <Text style={styles.paginaTexto}>
+                    Página <Text style={styles.paginaFuerte}>{page + 1}</Text>
+                    {totalPages > 0 ? ` de ${totalPages}` : ''}
+                  </Text>
+                  <BotonPagina
+                    icon="arrow-ios-forward-outline"
+                    label="Página siguiente"
+                    disabled={!hasMore || isLoading}
+                    onPress={handleNextPage}
+                  />
+                </View>
+              )}
+            </>
+          ) : (
+            <View style={styles.vacio}>
+              <Icon
+                name={empresa ? 'search-outline' : 'briefcase-outline'}
+                fill={T.faint}
+                style={styles.vacioIcono}
+              />
+              <Text style={styles.vacioTitulo}>
+                {empresa ? 'Sin resultados' : 'Elige una empresa'}
+              </Text>
+              <Text style={styles.vacioTexto}>
+                {empresa
+                  ? 'Prueba con otra clave o parte de la descripción.'
+                  : 'Selecciona la empresa para ver su catálogo de productos.'}
+              </Text>
+            </View>
+          )}
         </ScrollView>
       </Layout>
 
@@ -580,172 +557,250 @@ export const ProductScreen = () => {
   );
 };
 
+/* ---------------------------------------------------------------- Piezas */
+
+// Estatus del catálogo: A = activo, I = inactivo; cualquier otro valor se muestra tal cual.
+const estatusProducto = (st?: string) => {
+  const v = (st ?? '').trim().toUpperCase();
+  if (v === 'A') return {texto: 'Activo', activo: true};
+  if (v === 'I') return {texto: 'Inactivo', activo: false};
+  return v ? {texto: v, activo: true} : null;
+};
+
+const FilaProducto = ({
+  product,
+  onPress,
+}: {
+  product: Products;
+  onPress: (p: Products) => void;
+}) => {
+  const estatus = estatusProducto(product.prdestatus);
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Ver detalle de ${product.prdclave}, ${product.prdnombre}`}
+      onPress={() => onPress(product)}
+      style={({pressed}) => [styles.tarjeta, pressed && styles.tarjetaPresionada]}>
+      {/* Encabezado: QUÉ producto es (clave + descripción) sobre fondo propio */}
+      <View style={styles.tHead}>
+        <View style={styles.tHeadTexto}>
+          <Text style={styles.etiqueta}>CLAVE</Text>
+          <Text style={styles.clave} numberOfLines={1} adjustsFontSizeToFit>
+            {product.prdclave}
+          </Text>
+          <Text style={[styles.etiqueta, styles.etiquetaSep]}>DESCRIPCIÓN</Text>
+          <Text style={styles.nombre} numberOfLines={2}>
+            {product.prdnombre}
+          </Text>
+        </View>
+        <View style={styles.verDetalle}>
+          <Icon name="chevron-right-outline" fill={T.accent} style={styles.icono} />
+        </View>
+      </View>
+
+      {/* Datos: cada uno con su etiqueta, el operador lee QUÉ es antes del valor */}
+      <View style={styles.datos}>
+        <Dato label="LÍNEA" value={product.plinombre || product.prdlinid} />
+        <Dato label="UNIDAD" value={product.ualnombre || product.prdualid} />
+        <Dato label="INNER" value={product.prdinner ? String(product.prdinner) : ''} mono />
+        <Dato
+          label="ESTATUS"
+          value={estatus?.texto ?? ''}
+          tono={estatus ? (estatus.activo ? 'ok' : 'muted') : undefined}
+        />
+      </View>
+    </Pressable>
+  );
+};
+
+const Dato = ({
+  label,
+  value,
+  mono,
+  tono,
+}: {
+  label: string;
+  value: string;
+  mono?: boolean;
+  tono?: 'ok' | 'muted';
+}) => (
+  <View style={styles.dato}>
+    <Text style={styles.etiqueta}>{label}</Text>
+    <Text
+      style={[
+        styles.datoValor,
+        mono && styles.datoMono,
+        tono === 'ok' && styles.datoOk,
+        tono === 'muted' && styles.datoMuted,
+      ]}
+      numberOfLines={1}>
+      {value || '—'}
+    </Text>
+  </View>
+);
+
+const BotonPagina = ({
+  icon,
+  label,
+  disabled,
+  onPress,
+}: {
+  icon: string;
+  label: string;
+  disabled: boolean;
+  onPress: () => void;
+}) => (
+  <Pressable
+    accessibilityRole="button"
+    accessibilityLabel={label}
+    accessibilityState={{disabled}}
+    disabled={disabled}
+    onPress={onPress}
+    style={({pressed}) => [styles.pagBtn, pressed && styles.presionado, disabled && styles.deshabilitado]}>
+    <Icon name={icon} fill={T.ink} style={styles.icono} />
+  </Pressable>
+);
+
+/* Hallmark · pre-emit critique: P4 H5 E4 S4 R5 V4
+ * Hallmark · redesign · screen: Central de Productos · genre: modern-minimal · theme: app (seylMovil light, tokens de theme.ts)
+ * tone: utilitarian · structure: consulta compacta → conteo → lista-catálogo de una superficie → paginación de íconos
+ * states: default · pressed · disabled · loading · empty (sin empresa / sin resultados)
+ */
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    paddingTop: 16,
+  screen: {flex: 1, backgroundColor: T.sunken},
+  scroll: {padding: T.space.lg, paddingBottom: T.space.xl, gap: T.space.md},
+
+  /* Consulta */
+  consulta: {
+    gap: T.space.md,
+    padding: T.space.md,
+    borderRadius: T.radius.lg,
+    borderWidth: 1,
+    borderColor: T.line,
+    backgroundColor: T.surface,
   },
-  pageHeader: {
+  buscador: {flexDirection: 'row', alignItems: 'stretch', gap: T.space.sm},
+  campo: {
+    flex: 1,
+    minWidth: 0,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    marginBottom: 16,
-    paddingHorizontal: 4,
+    gap: T.space.sm,
+    minHeight: 48,
+    paddingLeft: T.space.md,
+    borderRadius: T.radius.md,
+    borderWidth: 1,
+    borderColor: T.lineStrong,
+    backgroundColor: T.surface,
   },
-  pageHeaderIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    backgroundColor: '#2563EB',
+  input: {flex: 1, minWidth: 0, fontSize: 15, color: T.ink, paddingVertical: T.space.sm},
+  escanear: {
+    alignSelf: 'stretch',
+    justifyContent: 'center',
+    paddingHorizontal: T.space.md,
+    borderLeftWidth: 1,
+    borderLeftColor: T.line,
+  },
+  buscar: {
+    minHeight: 48,
+    paddingHorizontal: T.space.lg,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#2563EB',
-    shadowOffset: {width: 0, height: 4},
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 4,
+    borderRadius: T.radius.md,
+    backgroundColor: T.accent,
   },
-  pageTitle: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: '#0F172A',
-    letterSpacing: -0.3,
+  buscarTexto: {fontSize: 15, fontWeight: '700', color: T.onAccent},
+  icono: {width: 20, height: 20},
+  presionado: {opacity: 0.75},
+  deshabilitado: {opacity: 0.4},
+
+  /* Conteo */
+  conteo: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    gap: T.space.md,
+    paddingHorizontal: T.space.xs,
   },
-  pageSubtitle: {
-    fontSize: 12,
-    color: '#64748B',
-    marginTop: 2,
-  },
-  searchCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    padding: 14,
-    marginBottom: 18,
+  conteoTexto: {fontSize: 13, color: T.muted},
+  conteoFuerte: {fontWeight: '700', color: T.ink, fontVariant: ['tabular-nums']},
+  conteoFiltro: {flexShrink: 1, fontSize: 13, color: T.inkSoft},
+
+  /* Lista */
+  lista: {gap: T.space.md},
+  tarjeta: {
+    borderRadius: T.radius.lg,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    shadowColor: '#0F172A',
+    borderColor: T.lineStrong,
+    backgroundColor: T.surface,
+    overflow: 'hidden',
+    shadowColor: T.ink,
     shadowOffset: {width: 0, height: 2},
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
+    shadowOpacity: 0.06,
+    shadowRadius: 6,
     elevation: 2,
   },
-  searchInputRow: {
+  tarjetaPresionada: {opacity: 0.85},
+  tHead: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    marginBottom: 10,
+    gap: T.space.md,
+    paddingVertical: T.space.md,
+    paddingHorizontal: T.space.lg,
+    backgroundColor: T.accentSoft,
+    borderBottomWidth: 1,
+    borderBottomColor: T.line,
   },
-  inputWrap: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#F8FAFC',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    height: 46,
-  },
-  input: {
-    flex: 1,
-    fontSize: 14,
-    color: '#0F172A',
-    marginLeft: 6,
-    padding: 0,
-  },
-  cameraButton: {
-    width: 46,
-    height: 46,
-    backgroundColor: '#0F172A',
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderRadius: 12,
-  },
-  resultsHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginBottom: 12,
-    marginTop: 4,
-    paddingHorizontal: 4,
-  },
-  countBadge: {
-    minWidth: 32,
-    height: 24,
-    paddingHorizontal: 8,
-    borderRadius: 12,
-    backgroundColor: '#DBEAFE',
+  tHeadTexto: {flex: 1, minWidth: 0},
+  verDetalle: {
+    width: 36,
+    height: 36,
+    borderRadius: T.radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
+    backgroundColor: T.surface,
   },
-  countBadgeText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#1D4ED8',
-  },
-  resultsText: {
-    fontSize: 13,
-    color: '#64748B',
-    fontWeight: '500',
-  },
-  paginationContainer: {
+  etiqueta: {fontSize: 10, fontWeight: '700', letterSpacing: 0.8, color: T.muted},
+  etiquetaSep: {marginTop: T.space.sm},
+  clave: {fontFamily: T.mono, fontSize: 18, fontWeight: '800', color: T.accentInk},
+  nombre: {fontSize: 15, lineHeight: 20, fontWeight: '700', color: T.ink},
+  datos: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    paddingVertical: T.space.md,
+    paddingHorizontal: T.space.lg,
+    rowGap: T.space.md,
+  },
+  dato: {width: '50%', paddingRight: T.space.sm},
+  datoValor: {fontSize: 13, fontWeight: '600', color: T.ink, marginTop: 1},
+  datoMono: {fontFamily: T.mono},
+  datoOk: {color: T.ok},
+  datoMuted: {color: T.muted},
+
+  /* Paginación */
+  paginacion: {
+    flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: 16,
-    marginBottom: 24,
-    paddingHorizontal: 4,
+    paddingHorizontal: T.space.xs,
   },
-  pageButton: {
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-    backgroundColor: '#2563EB',
-    borderRadius: 10,
-  },
-  pageButtonDisabled: {
-    backgroundColor: '#CBD5E1',
-  },
-  pageButtonText: {
-    color: '#FFFFFF',
-    fontWeight: '700',
-    fontSize: 13,
-  },
-  pageInfoWrap: {
-    alignItems: 'center',
-  },
-  pageInfoNumber: {
-    fontSize: 18,
-    color: '#0F172A',
-    fontWeight: '800',
-  },
-  pageInfoTotal: {
-    fontSize: 11,
-    color: '#94A3B8',
-    marginTop: -2,
-  },
-  emptyState: {
-    alignItems: 'center',
-    paddingVertical: 48,
-    paddingHorizontal: 24,
-  },
-  emptyIconWrap: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: '#F1F5F9',
+  pagBtn: {
+    width: 48,
+    height: 48,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 14,
+    borderRadius: T.radius.md,
+    borderWidth: 1,
+    borderColor: T.lineStrong,
+    backgroundColor: T.surface,
   },
-  emptyTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#0F172A',
-    marginBottom: 4,
-  },
-  emptySubtitle: {
-    fontSize: 13,
-    color: '#64748B',
-    textAlign: 'center',
-  },
+  paginaTexto: {fontSize: 14, color: T.muted},
+  paginaFuerte: {fontWeight: '700', color: T.ink, fontVariant: ['tabular-nums']},
+
+  /* Vacío */
+  vacio: {alignItems: 'center', gap: T.space.xs, paddingVertical: 48, paddingHorizontal: T.space.xl},
+  vacioIcono: {width: 32, height: 32, marginBottom: T.space.sm},
+  vacioTitulo: {fontSize: 16, fontWeight: '700', color: T.ink},
+  vacioTexto: {fontSize: 13, color: T.muted, textAlign: 'center'},
 });

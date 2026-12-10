@@ -1,8 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { MainLayout } from '../../../layouts/MainLayout';
-import { Alert, Modal, ScrollView, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { Layout } from '@ui-kitten/components';
-import { MyIcon } from '../../../components/ui/MyIcon';
+import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Icon, Layout } from '@ui-kitten/components';
 import { getCambioUbicacion, enviarMovimiento } from '../../../../actions/almacen/movimientosInternos/get-CambioUbicacion';
 import { useQuery } from '@tanstack/react-query';
 import { CambioUbicacion } from '../../../../domain/entities/almacen/movimientosInternos/cambioUbicacion';
@@ -13,9 +12,9 @@ import { LoadingScreen } from '../../loading/LoadingScreen';
 import { getConsultaExistencia } from '../../../../actions/almacen/consulta/get-ConsultaExistencia';
 import { ConsultaExistencia } from '../../../../domain/entities/almacen/consulta/consultaExistencia';
 import { getUbicacion } from '../../../../actions/almacen/movimientosInternos/get-Ubicaciones';
-import BottonTabBar from '../../../components/ui/BottonTabBar';
 import CodeScanner from '../../../components/ui/CodeScanner';
 import { SelectUbicacion } from '../../../components/ui/SelectUbicacion';
+import { T } from '../../../theme/theme';
 
 export const ConsultaExistenciaScreen = () => {
 
@@ -248,769 +247,573 @@ export const ConsultaExistenciaScreen = () => {
 
 
 
+  const totalPaginas = Math.max(1, Math.ceil(consultaExistencia.length / PAGE_SIZE));
+  const primero = page * PAGE_SIZE + 1;
+  const ultimo = Math.min((page + 1) * PAGE_SIZE, consultaExistencia.length);
+  const hayMas = (page + 1) * PAGE_SIZE < consultaExistencia.length;
+
   return (
     <MainLayout title="Consulta Existencia" subTitle="Almacén">
-      <Layout style={{ flex: 1, backgroundColor: '#F8FAFC' }}>
+      <Layout style={styles.screen}>
         <ScrollView
           ref={scrollRef}
-          style={{ flex: 1 }}
+          style={styles.screen}
           keyboardShouldPersistTaps="always"
           nestedScrollEnabled
-          contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24 }}>
-          <View style={styles.container}>
-
-            <Modal
-              visible={modalVisible}
-              transparent={true}
-              animationType="slide"
-              onRequestClose={() => setModalVisible(false)}
-            >
-              <View
-                style={{
-                  flex: 1,
-                  backgroundColor: 'rgba(0, 0, 0, 0.8)', // Fondo oscuro semitransparente
-                  justifyContent: 'center',
-                  alignItems: 'center',
-                  paddingHorizontal: 15,
-                }}
-              >
-                <View
-                  style={{
-                    backgroundColor: '#fff',
-                    borderRadius: 16,
-                    width: '100%', // Ajusta el tamaño del cuadro contenedor
-                    overflow: 'hidden', // Previene que la cámara sobresalga
-                    shadowColor: '#000',
-                    shadowOffset: { width: 0, height: 2 },
-                    shadowOpacity: 0.5,
-                    shadowRadius: 4,
-                    elevation: 5,
-                  }}
-                >
-                  <View
-                    style={{
-                      height: 180, // Altura específica para el contenedor de la cámara
-                      width: '100%', // Ocupa todo el ancho del cuadro
-                      backgroundColor: '#000', // Fondo oscuro para la cámara
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      overflow: 'hidden', // Asegura que nada sobresalga
-                    }}
-                  >
-                    {isCameraActive ? (
-                      <CodeScanner
-                        onCodeScanned={handleCodeScanned}
-                        isCameraActive={isCameraActive}
-                        style={{
-                          width: '100%',
-                          height: '100%', // Ajusta el tamaño al contenedor
-                        }}
-                      />
-                    ) : (
-                      <Text
-                        style={{
-                          textAlign: 'center',
-                          color: '#fff',
-                          fontSize: 16,
-                        }}
-                      >
-                        {scannedCode
-                          ? `Código escaneado: ${scannedCode}`
-                          : 'Cámara desactivada'}
-                      </Text>
-                    )}
-                  </View>
-
-                  <View
-                    style={{
-                      padding: 20,
-                      justifyContent: 'center',
-                      alignItems: 'center',
-                    }}
-                  >
-                    <TouchableOpacity
-                      onPress={() => setModalVisible(false)}
-                      style={{
-                        backgroundColor: '#007BFF',
-                        padding: 10,
-                        borderRadius: 8,
-                        width: '80%',
-                        alignItems: 'center',
-                      }}
-                    >
-                      <Text style={{ color: '#fff', fontWeight: 'bold', fontSize: 16 }}>
-                        Cerrar
-                      </Text>
-                    </TouchableOpacity>
-                  </View>
+          contentContainerStyle={styles.scroll}>
+          {/* Escáner con cámara */}
+          <Modal
+            visible={modalVisible}
+            transparent
+            animationType="slide"
+            onRequestClose={() => setModalVisible(false)}>
+            <View style={styles.camFondo}>
+              <View style={styles.camCaja}>
+                <View style={styles.camVisor}>
+                  {isCameraActive ? (
+                    <CodeScanner
+                      onCodeScanned={handleCodeScanned}
+                      isCameraActive={isCameraActive}
+                      style={styles.camScanner}
+                    />
+                  ) : (
+                    <Text style={styles.camTexto}>
+                      {scannedCode ? `Código escaneado: ${scannedCode}` : 'Cámara desactivada'}
+                    </Text>
+                  )}
+                </View>
+                <View style={styles.camPie}>
+                  <Text style={styles.camAyuda}>
+                    Apunta al código de {isSearchByPallet ? 'la tarima' : 'la ubicación'}
+                  </Text>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => setModalVisible(false)}
+                    style={({ pressed }) => [styles.btnSecundario, pressed && styles.presionado]}>
+                    <Text style={styles.btnSecundarioTexto}>Cerrar</Text>
+                  </Pressable>
                 </View>
               </View>
-            </Modal>
+            </View>
+          </Modal>
 
+          {/* Consulta: empresa, almacén y qué buscar */}
+          <View style={styles.consulta}>
+            <View style={styles.zEmpresa}>
+              <Text style={styles.etiqueta}>EMPRESA</Text>
+              <SelectEmpresa
+                empresas={empresas}
+                onSelect={handleEmpresaSelect}
+                editableEmpresa={editableEmpresa}
+                hasError={empresaError}
+              />
+            </View>
 
+            <View style={styles.zAlmacen}>
+              <Text style={styles.etiqueta}>ALMACÉN</Text>
+              <SelectAlmacen
+                almacenes={almacenes}
+                onSelect={handleAlmacenSelect}
+                editable={editableAlmacen}
+                hasError={almacenError}
+              />
+            </View>
 
-
-
-
-
-
-            {/* Header */}
-            <View style={styles.pageHeader}>
-              <View style={styles.pageHeaderIcon}>
-                <MyIcon name="cube-outline" size={22} white />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.pageTitle}>Consulta de existencia</Text>
-                <Text style={styles.pageSubtitle}>
-                  Busca por ID Pallet o Ubicación 
-                </Text>
+            <View>
+              <Text style={styles.etiqueta}>BUSCAR POR</Text>
+              <View style={styles.segmento} accessibilityRole="tablist">
+                {[
+                  { porPallet: true, label: 'ID Pallet', icon: 'archive-outline' },
+                  { porPallet: false, label: 'Ubicación', icon: 'pin-outline' },
+                ].map(op => {
+                  const activo = isSearchByPallet === op.porPallet;
+                  return (
+                    <Pressable
+                      key={op.label}
+                      accessibilityRole="tab"
+                      accessibilityState={{ selected: activo }}
+                      onPress={() => {
+                        setIsSearchByPallet(op.porPallet);
+                        if (op.porPallet) {
+                          setUbicacion('');
+                        } else {
+                          setIdPallet('');
+                        }
+                      }}
+                      style={({ pressed }) => [
+                        styles.segBtn,
+                        activo && styles.segBtnActivo,
+                        pressed && styles.presionado,
+                      ]}>
+                      <Icon
+                        name={op.icon}
+                        fill={activo ? T.accent : T.muted}
+                        style={styles.iconoSm}
+                      />
+                      <Text style={[styles.segTexto, activo && styles.segTextoActivo]}>
+                        {op.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
               </View>
             </View>
 
-            {/* Search card */}
-            <View style={styles.searchCard}>
-              <View style={{ marginBottom: 12, zIndex: 4000 }}>
-                <Text style={styles.fieldLabel}>Empresa *</Text>
-                <SelectEmpresa
-                  empresas={empresas}
-                  onSelect={handleEmpresaSelect}
-                  editableEmpresa={editableEmpresa}
-                  hasError={empresaError}
-                />
-              </View>
-
-              <View style={{ marginBottom: 12, zIndex: 3000 }}>
-                <Text style={styles.fieldLabel}>Almacén *</Text>
-                <SelectAlmacen
-                  almacenes={almacenes}
-                  onSelect={handleAlmacenSelect}
-                  editable={editableAlmacen}
-                  hasError={almacenError}
-                />
-              </View>
-
-              {/* Toggle segmentado */}
-              <View style={styles.segmentedRow}>
-                <TouchableOpacity
-                  activeOpacity={0.85}
-                  style={[
-                    styles.segmentBtn,
-                    isSearchByPallet && styles.segmentBtnActive,
-                  ]}
-                  onPress={() => {
-                    setIsSearchByPallet(true);
-                    setUbicacion('');
-                  }}>
-                  <Text
-                    style={[
-                      styles.segmentText,
-                      isSearchByPallet && styles.segmentTextActive,
-                    ]}>
-                    ID Pallet
-                  </Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  activeOpacity={0.85}
-                  style={[
-                    styles.segmentBtn,
-                    !isSearchByPallet && styles.segmentBtnActive,
-                  ]}
-                  onPress={() => {
-                    setIsSearchByPallet(false);
-                    setIdPallet('');
-                  }}>
-                  <Text
-                    style={[
-                      styles.segmentText,
-                      !isSearchByPallet && styles.segmentTextActive,
-                    ]}>
-                    Ubicación
-                  </Text>
-                </TouchableOpacity>
-              </View>
-
-              <View style={[styles.searchInputRow, !isSearchByPallet && { zIndex: 50 }]}>
-                {isSearchByPallet ? (
-                  <View style={styles.inputWrap}>
-                    <MyIcon name="archive-outline" size={18} />
-                    <TextInput
-                      style={styles.input}
-                      placeholder="Escanea o escribe ID Pallet"
-                      placeholderTextColor="#94A3B8"
-                      value={idPallet}
-                      onChangeText={setIdPallet}
-                      onSubmitEditing={e =>
-                        handleSearch({
-                          pallet: e?.nativeEvent?.text ?? idPallet,
-                        })
-                      }
-                      returnKeyType="search"
-                      blurOnSubmit={false}
-                    />
-                  </View>
-                ) : (
-                  <View style={{ flex: 1 }}>
+            <View style={[styles.buscador, !isSearchByPallet && styles.zUbicacion]}>
+              {isSearchByPallet ? (
+                <View style={styles.campo}>
+                  <Icon name="archive-outline" fill={T.faint} style={styles.icono} />
+                  <TextInput
+                    style={styles.input}
+                    placeholder="Escanea o escribe ID Pallet"
+                    placeholderTextColor={T.faint}
+                    value={idPallet}
+                    onChangeText={setIdPallet}
+                    onSubmitEditing={e => handleSearch({ pallet: e?.nativeEvent?.text ?? idPallet })}
+                    returnKeyType="search"
+                    autoCapitalize="characters"
+                    autoCorrect={false}
+                    blurOnSubmit={false}
+                  />
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Escanear ID Pallet con la cámara"
+                    onPress={abrirCamara}
+                    hitSlop={6}
+                    style={({ pressed }) => [styles.escanear, pressed && styles.presionado]}>
+                    <Icon name="camera-outline" fill={T.accent} style={styles.icono} />
+                  </Pressable>
+                </View>
+              ) : (
+                <View style={styles.campoUbicacion}>
+                  <View style={styles.flex1}>
                     <SelectUbicacion
                       almacen={almacen}
                       value={idUbicacion}
                       onChangeText={setUbicacion}
                       onSelect={ubiid => handleSearch({ ubicacion: ubiid })}
-                      onSubmitEditing={text =>
-                        handleSearch({ ubicacion: text ?? idUbicacion })
-                      }
+                      onSubmitEditing={text => handleSearch({ ubicacion: text ?? idUbicacion })}
                       placeholder="Ubicación (3 letras para buscar)"
                       inputStyle="search"
                     />
                   </View>
-                )}
-
-                <TouchableOpacity
-                  activeOpacity={0.85}
-                  style={styles.cameraButton}
-                  onPress={abrirCamara}>
-                  <MyIcon name="camera-outline" size={22} white />
-                </TouchableOpacity>
-              </View>
-
-              <BottonTabBar
-                onSearchPress={() => handleSearch()}
-                onAddPress={() => console.log('Add Press Botton')}
-                onDeletePress={() => console.log('Delete Press Botton')}
-                buttonVisibility={{
-                  search: true,
-                  add: false,
-                  delete: false,
-                }}
-              />
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Escanear ubicación con la cámara"
+                    onPress={abrirCamara}
+                    style={({ pressed }) => [styles.camSuelto, pressed && styles.presionado]}>
+                    <Icon name="camera-outline" fill={T.accent} style={styles.icono} />
+                  </Pressable>
+                </View>
+              )}
             </View>
 
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ busy: isLoading, disabled: isLoading }}
+              disabled={isLoading}
+              onPress={() => handleSearch()}
+              style={({ pressed }) => [
+                styles.buscar,
+                pressed && styles.presionado,
+                isLoading && styles.deshabilitado,
+              ]}>
+              <Icon name="search-outline" fill={T.onAccent} style={styles.icono} />
+              <Text style={styles.buscarTexto} numberOfLines={1}>
+                Buscar existencia
+              </Text>
+            </Pressable>
+          </View>
 
+          {isLoading ? (
+            <LoadingScreen />
+          ) : consultaExistencia.length > 0 ? (
+            <>
+              <Text style={styles.conteo}>
+                <Text style={styles.conteoFuerte}>
+                  {primero}–{ultimo}
+                </Text>{' '}
+                de {consultaExistencia.length} registros
+              </Text>
 
-            {/* Cards */}
-            {isLoading ? (
-              <LoadingScreen />
-            ) : consultaExistencia.length > 0 ? (
-              <>
-                <View style={styles.resultsHeader}>
-                  <View style={styles.countBadge}>
-                    <Text style={styles.countBadgeText}>
-                      {consultaExistencia.length}
-                    </Text>
-                  </View>
-                  <Text style={styles.resultsText}>
-                    Mostrando {page * PAGE_SIZE + 1}–
-                    {Math.min((page + 1) * PAGE_SIZE, consultaExistencia.length)}
-                  </Text>
-                </View>
-
+              <View style={styles.lista}>
                 {consultaExistencia
                   .slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE)
-                  .map((item, localIndex) => {
-                    const index = page * PAGE_SIZE + localIndex;
-                    return (
-                      <View key={index} style={styles.card}>
-                        {/* Header */}
-                        <View style={styles.cardHeader}>
-                          <View style={styles.cardIconWrap}>
-                            <MyIcon name="archive-outline" size={20} />
-                          </View>
-                          <View style={{ flex: 1 }}>
-                            <Text style={styles.cardIdLabel}>ID Pallet</Text>
-                            <Text style={styles.cardIdValue}>
-                              {item.racid || 'Sin id Pallet'}
-                            </Text>
-                          </View>
-                          <View style={styles.statusChip}>
-                            <Text style={styles.statusChipText}>
-                              {item.racineid || 'Sin estatus'}
-                            </Text>
-                          </View>
-                        </View>
-
-                        <View style={styles.cardDivider} />
-
-                        {/* Producto */}
-                        <View style={styles.productBlock}>
-                          <Text style={styles.productName} numberOfLines={2}>
-                            {item.prdnombre}
-                          </Text>
-                          <View style={styles.keyChip}>
-                            <Text style={styles.keyChipText}>
-                              {item.prdclave}
-                            </Text>
-                          </View>
-                        </View>
-
-                        {/* Métricas destacadas */}
-                        <View style={styles.metricsRow}>
-                          <View
-                            style={[
-                              styles.metricBox,
-                              { backgroundColor: '#ECFDF5' },
-                            ]}>
-                            <Text
-                              style={[styles.metricValue, { color: '#047857' }]}>
-                              {item.disponible}
-                            </Text>
-                            <Text style={styles.metricLabel}>DISPONIBLE</Text>
-                          </View>
-                          <View
-                            style={[
-                              styles.metricBox,
-                              { backgroundColor: '#FEF3C7' },
-                            ]}>
-                            <Text
-                              style={[styles.metricValue, { color: '#B45309' }]}>
-                              {item.racreservado}
-                            </Text>
-                            <Text style={styles.metricLabel}>RESERVADO</Text>
-                          </View>
-                          <View
-                            style={[
-                              styles.metricBox,
-                              { backgroundColor: '#EFF6FF' },
-                            ]}>
-                            <Text
-                              style={[styles.metricValue, { color: '#1D4ED8' }]}>
-                              {item.racreal}
-                            </Text>
-                            <Text style={styles.metricLabel}>REAL</Text>
-                          </View>
-                        </View>
-
-                        {/* Detalles */}
-                        <View style={styles.detailsGrid}>
-                          <View style={styles.detailItem}>
-                            <Text style={styles.detailLabel}>UNIDAD</Text>
-                            <Text style={styles.detailValue} numberOfLines={1}>
-                              {item.prdualid || '—'}
-                            </Text>
-                          </View>
-                          <View style={styles.detailItem}>
-                            <Text style={styles.detailLabel}>INNER</Text>
-                            <Text style={styles.detailValue} numberOfLines={1}>
-                              {item.prdinner || '—'}
-                            </Text>
-                          </View>
-                          <View style={styles.detailItem}>
-                            <Text style={styles.detailLabel}>UBICACIÓN</Text>
-                            <Text style={styles.detailValue} numberOfLines={1}>
-                              {item.racubiid || '—'}
-                            </Text>
-                          </View>
-                          <View style={styles.detailItem}>
-                            <Text style={styles.detailLabel}>LOTE</Text>
-                            <Text style={styles.detailValue} numberOfLines={1}>
-                              {item.raclote || 'Sin lote'}
-                            </Text>
-                          </View>
-                          <View style={[styles.detailItem, { width: '100%' }]}>
-                            <Text style={styles.detailLabel}>
-                              FECHA DE CADUCIDAD
-                            </Text>
-                            <Text style={styles.detailValue}>
-                              {item.racfeccaducidad
-                                ? new Date(
-                                    item.racfeccaducidad,
-                                  ).toLocaleDateString()
-                                : 'Sin fecha'}
-                            </Text>
-                          </View>
-                        </View>
-                      </View>
-                    );
-                  })}
-
-                <View style={styles.paginationContainer}>
-                  <TouchableOpacity
-                    activeOpacity={0.85}
-                    style={[
-                      styles.pageButton,
-                      page <= 0 && styles.pageButtonDisabled,
-                    ]}
-                    disabled={page <= 0}
-                    onPress={() => setPage(page - 1)}>
-                    <Text style={styles.pageButtonText}>‹ Anterior</Text>
-                  </TouchableOpacity>
-                  <View style={styles.pageInfoWrap}>
-                    <Text style={styles.pageInfoNumber}>{page + 1}</Text>
-                    <Text style={styles.pageInfoTotal}>
-                      de{' '}
-                      {Math.max(
-                        1,
-                        Math.ceil(consultaExistencia.length / PAGE_SIZE),
-                      )}
-                    </Text>
-                  </View>
-                  <TouchableOpacity
-                    activeOpacity={0.85}
-                    style={[
-                      styles.pageButton,
-                      (page + 1) * PAGE_SIZE >= consultaExistencia.length &&
-                        styles.pageButtonDisabled,
-                    ]}
-                    disabled={
-                      (page + 1) * PAGE_SIZE >= consultaExistencia.length
-                    }
-                    onPress={() => setPage(page + 1)}>
-                    <Text style={styles.pageButtonText}>Siguiente ›</Text>
-                  </TouchableOpacity>
-                </View>
-              </>
-            ) : (
-              <View style={styles.emptyState}>
-                <View style={styles.emptyIconWrap}>
-                  <MyIcon name="cube-outline" size={32} />
-                </View>
-                <Text style={styles.emptyTitle}>Sin resultados</Text>
-                <Text style={styles.emptySubtitle}>
-                  Selecciona empresa y busca por pallet o ubicación.
-                </Text>
+                  .map((item, localIndex) => (
+                    <TarjetaExistencia key={page * PAGE_SIZE + localIndex} item={item} />
+                  ))}
               </View>
-            )}
 
-
-
-          </View>
+              {totalPaginas > 1 && (
+                <View style={styles.paginacion}>
+                  <BotonPagina
+                    icon="arrow-ios-back-outline"
+                    label="Página anterior"
+                    disabled={page <= 0}
+                    onPress={() => setPage(page - 1)}
+                  />
+                  <Text style={styles.paginaTexto}>
+                    Página <Text style={styles.paginaFuerte}>{page + 1}</Text> de {totalPaginas}
+                  </Text>
+                  <BotonPagina
+                    icon="arrow-ios-forward-outline"
+                    label="Página siguiente"
+                    disabled={!hayMas}
+                    onPress={() => setPage(page + 1)}
+                  />
+                </View>
+              )}
+            </>
+          ) : (
+            <View style={styles.vacio}>
+              <Icon name="archive-outline" fill={T.faint} style={styles.vacioIcono} />
+              <Text style={styles.vacioTitulo}>Sin resultados</Text>
+              <Text style={styles.vacioTexto}>
+                Elige empresa y almacén, y busca por ID Pallet o por ubicación.
+              </Text>
+            </View>
+          )}
         </ScrollView>
       </Layout>
     </MainLayout>
   );
-
 };
 
+/* ---------------------------------------------------------------- Piezas */
+
+const formatoFecha = (v: unknown) => {
+  if (!v) return '';
+  const d = new Date(String(v));
+  return isNaN(d.getTime()) ? String(v) : d.toLocaleDateString();
+};
+
+const TarjetaExistencia = ({ item }: { item: ConsultaExistencia }) => (
+  <View style={styles.tarjeta}>
+    {/* Encabezado: QUÉ tarima es y DÓNDE está */}
+    <View style={styles.tHead}>
+      <View style={styles.tHeadFila}>
+        <View style={styles.flex1}>
+          <Text style={styles.etiqueta}>ID PALLET</Text>
+          <Text style={styles.pallet} numberOfLines={1} adjustsFontSizeToFit>
+            {item.racid || '—'}
+          </Text>
+        </View>
+        <View style={styles.alDerecha}>
+          <Text style={styles.etiqueta}>ESTATUS</Text>
+          <View style={styles.estatus}>
+            <Text style={styles.estatusTexto} numberOfLines={1}>
+              {item.racineid || 'Sin estatus'}
+            </Text>
+          </View>
+        </View>
+      </View>
+      <View style={styles.ubicacion}>
+        <Icon name="pin-outline" fill={T.accentInk} style={styles.iconoSm} />
+        <Text style={styles.etiqueta}>UBICACIÓN</Text>
+        <Text style={styles.ubicacionValor} numberOfLines={1}>
+          {item.racubiid || '—'}
+        </Text>
+      </View>
+    </View>
+
+    {/* Producto */}
+    <View style={styles.seccion}>
+      <Text style={styles.etiqueta}>CLAVE</Text>
+      <Text style={styles.clave} numberOfLines={1}>
+        {item.prdclave || '—'}
+      </Text>
+      <Text style={[styles.etiqueta, styles.sep]}>DESCRIPCIÓN</Text>
+      <Text style={styles.nombre} numberOfLines={2}>
+        {item.prdnombre || '—'}
+      </Text>
+    </View>
+
+    {/* Cantidades */}
+    <View style={styles.cantidades}>
+      <Cantidad label="DISPONIBLE" value={item.disponible} fondo={T.okSoft} color={T.ok} />
+      <Cantidad label="RESERVADO" value={item.racreservado} fondo={T.warnSoft} color={T.warn} />
+      <Cantidad label="REAL" value={item.racreal} fondo={T.accentSoft} color={T.accentInk} />
+    </View>
+
+    {/* Datos */}
+    <View style={styles.datos}>
+      <Dato label="UNIDAD" value={item.prdualid} />
+      <Dato label="INNER" value={item.prdinner ? String(item.prdinner) : ''} />
+      <Dato label="LOTE" value={item.raclote ?? ''} vacio="Sin lote" />
+      <Dato label="CADUCIDAD" value={formatoFecha(item.racfeccaducidad)} vacio="Sin fecha" />
+    </View>
+  </View>
+);
+
+const Cantidad = ({
+  label,
+  value,
+  fondo,
+  color,
+}: {
+  label: string;
+  value: number;
+  fondo: string;
+  color: string;
+}) => (
+  <View style={[styles.cantidad, { backgroundColor: fondo }]}>
+    <Text style={styles.etiqueta}>{label}</Text>
+    <Text style={[styles.cantidadValor, { color }]} numberOfLines={1} adjustsFontSizeToFit>
+      {value ?? 0}
+    </Text>
+  </View>
+);
+
+const Dato = ({ label, value, vacio = '—' }: { label: string; value: string; vacio?: string }) => (
+  <View style={styles.dato}>
+    <Text style={styles.etiqueta}>{label}</Text>
+    <Text style={[styles.datoValor, !value && styles.datoVacio]} numberOfLines={1}>
+      {value || vacio}
+    </Text>
+  </View>
+);
+
+const BotonPagina = ({
+  icon,
+  label,
+  disabled,
+  onPress,
+}: {
+  icon: string;
+  label: string;
+  disabled: boolean;
+  onPress: () => void;
+}) => (
+  <Pressable
+    accessibilityRole="button"
+    accessibilityLabel={label}
+    accessibilityState={{ disabled }}
+    disabled={disabled}
+    onPress={onPress}
+    style={({ pressed }) => [styles.pagBtn, pressed && styles.presionado, disabled && styles.deshabilitado]}>
+    <Icon name={icon} fill={T.ink} style={styles.icono} />
+  </Pressable>
+);
+
+/* Hallmark · pre-emit critique: P4 H5 E4 S5 R4 V4
+ * Hallmark · redesign · screen: Consulta Existencia · genre: modern-minimal · theme: app (seylMovil light, tokens de theme.ts)
+ * tone: utilitarian · structure: consulta etiquetada → conteo → tarjetas separadas (encabezado pallet/ubicación · producto · cantidades · datos) → paginación
+ * states: default · pressed · disabled · loading · empty
+ */
 const styles = StyleSheet.create({
-  container: {
+  screen: { flex: 1, backgroundColor: T.sunken },
+  scroll: { padding: T.space.lg, paddingBottom: T.space.xl, gap: T.space.md },
+  flex1: { flex: 1, minWidth: 0 },
+  icono: { width: 20, height: 20 },
+  iconoSm: { width: 16, height: 16 },
+  presionado: { opacity: 0.75 },
+  deshabilitado: { opacity: 0.4 },
+  etiqueta: { fontSize: 10, fontWeight: '700', letterSpacing: 0.8, color: T.muted, marginBottom: 2 },
+  sep: { marginTop: T.space.sm },
+
+  /* Cámara */
+  camFondo: {
     flex: 1,
-    paddingTop: 16,
+    backgroundColor: T.scrim,
+    justifyContent: 'center',
+    paddingHorizontal: T.space.lg,
   },
-  pageHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    marginBottom: 16,
-    paddingHorizontal: 4,
-  },
-  pageHeaderIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    backgroundColor: '#2563EB',
+  camCaja: { borderRadius: T.radius.lg, overflow: 'hidden', backgroundColor: T.surface },
+  camVisor: { height: 220, backgroundColor: T.ink, alignItems: 'center', justifyContent: 'center' },
+  camScanner: { width: '100%', height: '100%' },
+  camTexto: { textAlign: 'center', color: T.onAccent, fontSize: 15 },
+  camPie: { padding: T.space.lg, gap: T.space.md },
+  camAyuda: { textAlign: 'center', fontSize: 13, color: T.muted },
+  btnSecundario: {
+    minHeight: 48,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#2563EB',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 4,
-  },
-  pageTitle: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: '#0F172A',
-    letterSpacing: -0.3,
-  },
-  pageSubtitle: {
-    fontSize: 12,
-    color: '#64748B',
-    marginTop: 2,
-  },
-  searchCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    padding: 14,
-    marginBottom: 18,
+    borderRadius: T.radius.md,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    // Elevation alto (mayor que las result cards de abajo con elevation:3)
-    // para que en Android el dropdown de ubicación se pinte por encima
-    // de esas cards.
-    elevation: 10,
+    borderColor: T.lineStrong,
+  },
+  btnSecundarioTexto: { fontSize: 15, fontWeight: '700', color: T.ink },
+
+  /* Consulta */
+  consulta: {
+    gap: T.space.md,
+    padding: T.space.md,
+    borderRadius: T.radius.lg,
+    borderWidth: 1,
+    borderColor: T.line,
+    backgroundColor: T.surface,
     zIndex: 10,
   },
-  segmentedRow: {
+  zEmpresa: { zIndex: 4000 },
+  zAlmacen: { zIndex: 3000 },
+  zUbicacion: { zIndex: 50 },
+  segmento: {
     flexDirection: 'row',
-    backgroundColor: '#F1F5F9',
-    borderRadius: 10,
-    padding: 4,
-    marginTop: 8,
-    marginBottom: 12,
+    padding: T.space.xs,
+    gap: T.space.xs,
+    borderRadius: T.radius.md,
+    backgroundColor: T.tint,
   },
-  segmentBtn: {
-    flex: 1,
-    paddingVertical: 8,
-    alignItems: 'center',
-    borderRadius: 8,
-  },
-  segmentBtnActive: {
-    backgroundColor: '#FFFFFF',
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.08,
-    shadowRadius: 3,
-    elevation: 1,
-  },
-  segmentText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#64748B',
-  },
-  segmentTextActive: {
-    color: '#0F172A',
-  },
-  searchInputRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    marginBottom: 10,
-  },
-  inputWrap: {
+  segBtn: {
     flex: 1,
     flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#F8FAFC',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    height: 46,
-  },
-  input: {
-    flex: 1,
-    fontSize: 14,
-    color: '#0F172A',
-    marginLeft: 6,
-    padding: 0,
-  },
-  cameraButton: {
-    width: 46,
-    height: 46,
-    backgroundColor: '#0F172A',
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderRadius: 12,
-  },
-  resultsHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginBottom: 12,
-    marginTop: 4,
-    paddingHorizontal: 4,
-  },
-  countBadge: {
-    minWidth: 32,
-    height: 24,
-    paddingHorizontal: 8,
-    borderRadius: 12,
-    backgroundColor: '#DBEAFE',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: T.space.xs,
+    minHeight: 44,
+    borderRadius: T.radius.sm,
   },
-  countBadgeText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#1D4ED8',
-  },
-  resultsText: {
-    fontSize: 13,
-    color: '#64748B',
-    fontWeight: '500',
-  },
-  // Card
-  card: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    padding: 16,
-    marginBottom: 14,
+  segBtnActivo: { backgroundColor: T.surface, borderWidth: 1, borderColor: T.line },
+  segTexto: { fontSize: 14, fontWeight: '600', color: T.muted },
+  segTextoActivo: { color: T.accentInk, fontWeight: '700' },
+  buscador: {},
+  campo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: T.space.sm,
+    minHeight: 48,
+    paddingLeft: T.space.md,
+    borderRadius: T.radius.md,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 4 },
+    borderColor: T.lineStrong,
+    backgroundColor: T.surface,
+  },
+  input: { flex: 1, minWidth: 0, fontFamily: T.mono, fontSize: 15, color: T.ink, paddingVertical: T.space.sm },
+  escanear: {
+    alignSelf: 'stretch',
+    justifyContent: 'center',
+    paddingHorizontal: T.space.md,
+    borderLeftWidth: 1,
+    borderLeftColor: T.line,
+  },
+  campoUbicacion: { flexDirection: 'row', alignItems: 'flex-start', gap: T.space.sm },
+  camSuelto: {
+    width: 48,
+    height: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: T.radius.md,
+    borderWidth: 1,
+    borderColor: T.lineStrong,
+    backgroundColor: T.surface,
+  },
+  buscar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: T.space.sm,
+    minHeight: 52,
+    borderRadius: T.radius.md,
+    backgroundColor: T.accent,
+  },
+  buscarTexto: { fontSize: 15, fontWeight: '700', color: T.onAccent },
+
+  /* Conteo */
+  conteo: { fontSize: 13, color: T.muted, paddingHorizontal: T.space.xs },
+  conteoFuerte: { fontWeight: '700', color: T.ink, fontVariant: ['tabular-nums'] },
+
+  /* Tarjeta */
+  lista: { gap: T.space.md },
+  tarjeta: {
+    borderRadius: T.radius.lg,
+    borderWidth: 1,
+    borderColor: T.lineStrong,
+    backgroundColor: T.surface,
+    overflow: 'hidden',
+    shadowColor: T.ink,
+    shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.06,
-    shadowRadius: 12,
-    elevation: 3,
+    shadowRadius: 6,
+    elevation: 2,
   },
-  cardHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
+  tHead: {
+    gap: T.space.sm,
+    paddingVertical: T.space.md,
+    paddingHorizontal: T.space.lg,
+    backgroundColor: T.accentSoft,
+    borderBottomWidth: 1,
+    borderBottomColor: T.line,
   },
-  cardIconWrap: {
-    width: 40,
-    height: 40,
-    borderRadius: 10,
-    backgroundColor: '#EFF6FF',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  cardIdLabel: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: '#94A3B8',
-    letterSpacing: 0.8,
-  },
-  cardIdValue: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: '#0F172A',
-    marginTop: 1,
-  },
-  statusChip: {
-    backgroundColor: '#F1F5F9',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 8,
-  },
-  statusChipText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#334155',
-    letterSpacing: 0.3,
-  },
-  cardDivider: {
-    height: 1,
-    backgroundColor: '#F1F5F9',
-    marginVertical: 12,
-  },
-  productBlock: {
-    marginBottom: 12,
-  },
-  productName: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#0F172A',
-    marginBottom: 6,
-    lineHeight: 19,
-  },
-  keyChip: {
-    alignSelf: 'flex-start',
-    backgroundColor: '#F1F5F9',
-    paddingHorizontal: 8,
+  tHeadFila: { flexDirection: 'row', alignItems: 'flex-start', gap: T.space.md },
+  alDerecha: { alignItems: 'flex-end', maxWidth: '45%' },
+  pallet: { fontFamily: T.mono, fontSize: 22, fontWeight: '800', color: T.accentInk },
+  estatus: {
+    paddingHorizontal: T.space.sm,
     paddingVertical: 2,
-    borderRadius: 6,
+    borderRadius: T.radius.pill,
+    backgroundColor: T.surface,
+    borderWidth: 1,
+    borderColor: T.line,
   },
-  keyChipText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: '#334155',
-    letterSpacing: 0.3,
-  },
-  metricsRow: {
+  estatusTexto: { fontSize: 12, fontWeight: '700', color: T.inkSoft },
+  ubicacion: {
     flexDirection: 'row',
-    gap: 8,
-    marginBottom: 14,
-  },
-  metricBox: {
-    flex: 1,
-    paddingVertical: 10,
-    paddingHorizontal: 8,
-    borderRadius: 10,
     alignItems: 'center',
+    gap: T.space.xs,
+    alignSelf: 'flex-start',
+    paddingVertical: T.space.xs,
+    paddingHorizontal: T.space.sm,
+    borderRadius: T.radius.sm,
+    backgroundColor: T.surface,
   },
-  metricValue: {
-    fontSize: 18,
-    fontWeight: '800',
+  ubicacionValor: { fontFamily: T.mono, fontSize: 15, fontWeight: '700', color: T.ink, marginLeft: 2 },
+
+  seccion: { paddingHorizontal: T.space.lg, paddingTop: T.space.md },
+  clave: { fontFamily: T.mono, fontSize: 16, fontWeight: '700', color: T.ink },
+  nombre: { fontSize: 15, lineHeight: 20, fontWeight: '700', color: T.ink },
+
+  cantidades: {
+    flexDirection: 'row',
+    gap: T.space.sm,
+    paddingHorizontal: T.space.lg,
+    paddingTop: T.space.md,
   },
-  metricLabel: {
-    fontSize: 9,
-    fontWeight: '700',
-    color: '#64748B',
-    letterSpacing: 0.6,
-    marginTop: 2,
+  cantidad: {
+    flex: 1,
+    minWidth: 0,
+    alignItems: 'center',
+    paddingVertical: T.space.sm,
+    borderRadius: T.radius.md,
   },
-  detailsGrid: {
+  cantidadValor: { fontSize: 22, fontWeight: '800', fontVariant: ['tabular-nums'] },
+
+  datos: {
     flexDirection: 'row',
     flexWrap: 'wrap',
+    rowGap: T.space.md,
+    marginTop: T.space.md,
+    paddingVertical: T.space.md,
+    paddingHorizontal: T.space.lg,
+    borderTopWidth: 1,
+    borderTopColor: T.line,
   },
-  detailItem: {
-    width: '50%',
-    paddingVertical: 4,
-    paddingRight: 8,
-  },
-  detailLabel: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: '#94A3B8',
-    letterSpacing: 0.8,
-    marginBottom: 2,
-  },
-  detailValue: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#1E293B',
-  },
-  // Paginación
-  paginationContainer: {
+  dato: { width: '50%', paddingRight: T.space.sm },
+  datoValor: { fontSize: 14, fontWeight: '600', color: T.ink },
+  datoVacio: { color: T.faint, fontWeight: '500' },
+
+  /* Paginación */
+  paginacion: {
     flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: 16,
-    marginBottom: 24,
-    paddingHorizontal: 4,
+    paddingHorizontal: T.space.xs,
   },
-  pageButton: {
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-    backgroundColor: '#2563EB',
-    borderRadius: 10,
-  },
-  pageButtonDisabled: {
-    backgroundColor: '#CBD5E1',
-  },
-  pageButtonText: {
-    color: '#FFFFFF',
-    fontWeight: '700',
-    fontSize: 13,
-  },
-  pageInfoWrap: {
-    alignItems: 'center',
-  },
-  pageInfoNumber: {
-    fontSize: 18,
-    color: '#0F172A',
-    fontWeight: '800',
-  },
-  pageInfoTotal: {
-    fontSize: 11,
-    color: '#94A3B8',
-    marginTop: -2,
-  },
-  // Empty
-  emptyState: {
-    alignItems: 'center',
-    paddingVertical: 48,
-    paddingHorizontal: 24,
-  },
-  emptyIconWrap: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: '#F1F5F9',
+  pagBtn: {
+    width: 48,
+    height: 48,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 14,
+    borderRadius: T.radius.md,
+    borderWidth: 1,
+    borderColor: T.lineStrong,
+    backgroundColor: T.surface,
   },
-  emptyTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#0F172A',
-    marginBottom: 4,
-  },
-  emptySubtitle: {
-    fontSize: 13,
-    color: '#64748B',
-    textAlign: 'center',
-  },
-  fieldLabel: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#475569',
-    letterSpacing: 0.4,
-    marginBottom: 6,
-  },
+  paginaTexto: { fontSize: 14, color: T.muted },
+  paginaFuerte: { fontWeight: '700', color: T.ink, fontVariant: ['tabular-nums'] },
+
+  /* Vacío */
+  vacio: { alignItems: 'center', gap: T.space.xs, paddingVertical: 48, paddingHorizontal: T.space.xl },
+  vacioIcono: { width: 32, height: 32, marginBottom: T.space.sm },
+  vacioTitulo: { fontSize: 16, fontWeight: '700', color: T.ink },
+  vacioTexto: { fontSize: 13, color: T.muted, textAlign: 'center' },
 });

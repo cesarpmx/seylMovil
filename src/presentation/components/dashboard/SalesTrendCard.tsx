@@ -8,33 +8,17 @@ import {
 } from 'react-native';
 import {BarChart} from 'react-native-gifted-charts';
 import {TendenciaVentas} from '../../../domain/entities/dashboard';
-import {cardStyles, colors, formatMoney, formatPercent} from './dashboardTheme';
+import {
+  cardStyles,
+  colors,
+  formatAxis,
+  formatMoney,
+  formatPercent,
+  niceStep,
+} from './dashboardTheme';
 
 const Y_AXIS_WIDTH = 40;
 const CHART_HEIGHT = 190;
-const MAX_SECTIONS = 5;
-
-// Escala "bonita" (1, 2, 2.5, 5 × 10^n): con filtros por empresa el monto
-// puede ir de miles a cientos de millones; un paso fijo aplana la gráfica.
-const niceStep = (max: number) => {
-  if (max <= 0) {
-    return 1;
-  }
-  const raw = max / MAX_SECTIONS;
-  const pow = 10 ** Math.floor(Math.log10(raw));
-  const factor = [1, 2, 2.5, 5, 10].find(f => f * pow >= raw) ?? 10;
-  return factor * pow;
-};
-
-const formatAxis = (value: number) => {
-  if (value >= 1e6) {
-    return `$${+(value / 1e6).toFixed(1)}M`;
-  }
-  if (value >= 1e3) {
-    return `$${+(value / 1e3).toFixed(0)}K`;
-  }
-  return `$${value}`;
-};
 // Márgenes horizontales de la pantalla y de la tarjeta (16 + 16 por lado).
 const HORIZONTAL_INSETS = 64;
 

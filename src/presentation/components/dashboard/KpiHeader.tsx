@@ -2,7 +2,7 @@ import React from 'react';
 import {StyleSheet, Text, View} from 'react-native';
 import LinearGradient from 'react-native-linear-gradient';
 import {DashboardKpis} from '../../../domain/entities/dashboard';
-import {colors, formatMoney, formatPercent} from './dashboardTheme';
+import {colors, formatMoney, formatMoneyFull, formatPercent} from './dashboardTheme';
 
 const MESES = [
   'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio',
@@ -40,8 +40,13 @@ export const KpiHeader = ({periodo, kpis, etiqueta}: Props) => (
       ) : null}
     </View>
     <Text style={styles.heroLabel}>Ventas del período</Text>
-    <Text style={styles.heroValue} adjustsFontSizeToFit numberOfLines={1}>
-      {formatMoney(kpis.ventasPeriodo)}
+    {/* Monto completo; si no cabe, se reduce la fuente en vez de abreviar. */}
+    <Text
+      style={styles.heroValue}
+      adjustsFontSizeToFit
+      minimumFontScale={0.5}
+      numberOfLines={1}>
+      {formatMoneyFull(kpis.ventasPeriodo)}
     </Text>
     <View style={styles.tiles}>
       <Tile label="Clientes activos" value={String(kpis.clientesActivos)} />
@@ -89,7 +94,13 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   heroLabel: {color: '#cde2fb', fontSize: 14, marginTop: 16},
-  heroValue: {color: '#ffffff', fontSize: 48, fontWeight: '800', marginTop: 2},
+  heroValue: {
+    color: '#ffffff',
+    fontSize: 40,
+    fontWeight: '800',
+    marginTop: 2,
+    fontVariant: ['tabular-nums'],
+  },
   tiles: {
     flexDirection: 'row',
     marginTop: 18,

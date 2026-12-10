@@ -17,6 +17,7 @@ import { BitacoraAlmacenScreen } from '../presentation/screens/almacen/bitacora/
 import { VerificadorEmbarqueScreen } from '../presentation/screens/embarque/VerificadorEmbarqueScreen';
 import { UbicarEnvioScreen } from '../presentation/screens/almacen/movimientosInternos/UbicarEnvioScreen';
 import { CentralVentasScreen } from '../presentation/screens/ventas/CentralVentasScreen';
+import { CentralCobranzaScreen } from '../presentation/screens/cobranza/CentralCobranzaScreen';
 
 const Drawer = createDrawerNavigator();
 
@@ -36,6 +37,8 @@ const ScreenMapping = {
   '/almacen/embarque/verificarqr/':VerificadorEmbarqueScreen,
   '/almacen/movinternos/ubicarenvio/':UbicarEnvioScreen,
   '/finanzas/reporteventas': CentralVentasScreen,
+  '/finanzas/reportecobranza': CentralCobranzaScreen,
+  '/finanzas/reportecobranza/': CentralCobranzaScreen,
 
 };
 

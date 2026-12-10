@@ -1,8 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { MainLayout } from '../../../layouts/MainLayout';
-import { Alert, Modal, ScrollView, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { Layout } from '@ui-kitten/components';
-import { MyIcon } from '../../../components/ui/MyIcon';
+import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Icon, Layout } from '@ui-kitten/components';
 import { getCambioUbicacion, enviarMovimiento } from '../../../../actions/almacen/movimientosInternos/get-CambioUbicacion';
 import { useQuery } from '@tanstack/react-query';
 import { CambioUbicacion } from '../../../../domain/entities/almacen/movimientosInternos/cambioUbicacion';
@@ -11,11 +10,11 @@ import { SelectAlmacen } from '../../../components/ui/SelectAlmacen';
 import { SelectEmpresa } from '../../../components/ui/SelectEmpresa';
 import { LoadingScreen } from '../../loading/LoadingScreen';
 import { getUbicacion } from '../../../../actions/almacen/movimientosInternos/get-Ubicaciones';
-import BottonTabBar from '../../../components/ui/BottonTabBar';
 import CodeScanner from '../../../components/ui/CodeScanner';
 import ModalCodeScanner from '../../../components/ui/ModalCodeScanner';
 import { fixEncoding } from '../../../../helpers/fixEncoding';
 import { SelectUbicacion } from '../../../components/ui/SelectUbicacion';
+import { T } from '../../../theme/theme';
 
 export const CambioUbicacionScreen = () => {
 
@@ -394,1054 +393,738 @@ export const CambioUbicacionScreen = () => {
 
   const [isSearchByPallet, setIsSearchByPallet] = useState(true);
 
+  const totalPaginas = Math.max(1, Math.ceil(cambioUbicaciones.length / PAGE_SIZE));
+  const primero = page * PAGE_SIZE + 1;
+  const ultimo = Math.min((page + 1) * PAGE_SIZE, cambioUbicaciones.length);
+  const hayMas = (page + 1) * PAGE_SIZE < cambioUbicaciones.length;
+
   return (
     <MainLayout title="Cambio de Ubicación" subTitle="Almacén">
-      <Layout style={{ flex: 1, backgroundColor: '#F8FAFC' }}>
+      <Layout style={styles.screen}>
         <ScrollView
           ref={scrollRef}
-          style={{ flex: 1 }}
+          style={styles.screen}
           keyboardShouldPersistTaps="always"
-          contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24 }}>
-          <View style={styles.container}>
-
-
-            {isCameraActive ? (
-              <ModalCodeScanner
+          contentContainerStyle={styles.scroll}>
+          {isCameraActive && (
+            <ModalCodeScanner
               onCodeScanned={handleCodeScanned}
               isCameraActive={isCameraActive}
               visible={isScannerVisible}
               onClose={() => setScannerVisible(false)}
             />
-            ) : (
-              <Text
-                style={{
-                  textAlign: 'center',
-                  color: '#fff',
-                  fontSize: 16,
-                }}
-              >
-                {scannedCode
-                  ? `Código escaneado: ${scannedCode}`
-                  : 'Cámara desactivada'}
-              </Text>
-            )}
+          )}
 
-
-
-
-            <Modal
-              visible={modalVisible}
-              transparent={true}
-              animationType="slide"
-              onRequestClose={() => setModalVisible(false)}
-            >
-              <View style={styles.modalContainer}>
-                <View style={styles.modalContent}>
-                  <Text style={styles.modalTitle}>Ingrese la nueva ubicación</Text>
-                  <View style={{ width: '100%', marginBottom: 20, zIndex: 10 }}>
-                    <SelectUbicacion
-                      almacen={almacen}
-                      value={ubicacionDestinoGlobal}
-                      onChangeText={t => {
-                        setUbicacionDestinoGlobal(t);
-                        setUbicacionDestinoGlobalValid(false);
-                      }}
-                      onSelect={ubiid => {
-                        setUbicacionDestinoGlobal(ubiid);
-                        setUbicacionDestinoGlobalValid(true);
-                      }}
-                      onSubmitEditing={async text => {
-                        const val = (text ?? ubicacionDestinoGlobal).trim();
-                        if (!val) return;
-                        setUbicacionDestinoGlobal(val);
-                        const ok = await validateUbicacion(empresa, val);
-                        setUbicacionDestinoGlobalValid(ok);
-                        if (!ok) {
-                          Alert.alert(
-                            'Ubicación no encontrada',
-                            `La ubicación "${val}" no existe.`,
-                          );
-                        }
-                      }}
-                      placeholder="Nueva Ubicación (3 letras)"
-                      inputStyle="form"
-                      hasValid={ubicacionDestinoGlobalValid}
-                    />
-                  </View>
-                  <View style={styles.modalButtons}>
-                    <TouchableOpacity
-                      style={styles.cancelButton}
-                      onPress={() => setModalVisible(false)}
-                    >
-                      <Text style={styles.cancelButtonText}>Cancelar</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      style={styles.confirmButton}
-                      onPress={async () => {
-                        await moverTodos();
-                        setModalVisible(false); // Cierra el modal
-                      }}
-                    >
-                      <Text style={styles.confirmButtonText}>Confirmar</Text>
-                    </TouchableOpacity>
-                  </View>
-                </View>
-              </View>
-            </Modal>
-
-
-            {/* Header */}
-            <View style={styles.pageHeader}>
-              <View style={styles.pageHeaderIcon}>
-                <MyIcon name="pin-outline" size={22} white />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.pageTitle}>Cambio de ubicación</Text>
-                <Text style={styles.pageSubtitle}>
-                  Mueve pallets entre ubicaciones del almacén
+          {/* Mover todo: una sola ubicación destino para todos los resultados */}
+          <Modal
+            visible={modalVisible}
+            transparent
+            animationType="slide"
+            onRequestClose={() => setModalVisible(false)}>
+            <View style={styles.modalFondo}>
+              <View style={styles.modalCaja}>
+                <Text style={styles.modalTitulo}>Mover todo</Text>
+                <Text style={styles.modalTexto}>
+                  Se moverá lo disponible de los{' '}
+                  <Text style={styles.modalFuerte}>{cambioUbicaciones.length} registros</Text> a esta
+                  ubicación.
                 </Text>
+                <View style={styles.zModal}>
+                  <Text style={styles.etiqueta}>UBICACIÓN DESTINO</Text>
+                  <SelectUbicacion
+                    almacen={almacen}
+                    value={ubicacionDestinoGlobal}
+                    onChangeText={t => {
+                      setUbicacionDestinoGlobal(t);
+                      setUbicacionDestinoGlobalValid(false);
+                    }}
+                    onSelect={ubiid => {
+                      setUbicacionDestinoGlobal(ubiid);
+                      setUbicacionDestinoGlobalValid(true);
+                    }}
+                    onSubmitEditing={async text => {
+                      const val = (text ?? ubicacionDestinoGlobal).trim();
+                      if (!val) return;
+                      setUbicacionDestinoGlobal(val);
+                      const ok = await validateUbicacion(empresa, val);
+                      setUbicacionDestinoGlobalValid(ok);
+                      if (!ok) {
+                        Alert.alert('Ubicación no encontrada', `La ubicación "${val}" no existe.`);
+                      }
+                    }}
+                    placeholder="Nueva ubicación (3 letras)"
+                    inputStyle="form"
+                    hasValid={ubicacionDestinoGlobalValid}
+                  />
+                </View>
+                <View style={styles.modalBotones}>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => setModalVisible(false)}
+                    style={({ pressed }) => [styles.btnSecundario, styles.flex1, pressed && styles.presionado]}>
+                    <Text style={styles.btnSecundarioTexto}>Cancelar</Text>
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={async () => {
+                      await moverTodos();
+                      setModalVisible(false);
+                    }}
+                    style={({ pressed }) => [styles.btnPrimario, styles.flex1, pressed && styles.presionado]}>
+                    <Text style={styles.btnPrimarioTexto}>Confirmar</Text>
+                  </Pressable>
+                </View>
               </View>
             </View>
+          </Modal>
 
-            {/* Search card */}
-            <View style={[styles.searchCard, styles.selectRow]}>
-              <View style={{ marginBottom: 12 }}>
-                <SelectEmpresa
-                  empresas={empresas}
-                  onSelect={handleEmpresaSelect}
-                  editableEmpresa={editableEmpresa}
-                  hasError={empresaError}
-                />
-              </View>
-
-              <View style={[{ marginBottom: 12 }, styles.selectRowLower]}>
-                <SelectAlmacen
-                  almacenes={almacenes}
-                  onSelect={handleAlmacenSelect}
-                  editable={editable}
-                  hasError={almacenError}
-                />
-              </View>
-
-              <View style={styles.segmentedRow}>
-                <TouchableOpacity
-                  activeOpacity={0.85}
-                  style={[
-                    styles.segmentBtn,
-                    isSearchByPallet && styles.segmentBtnActive,
-                  ]}
-                  onPress={() => {
-                    setIsSearchByPallet(true);
-                    setUbicacion('');
-                    setIdProducto('');
-                  }}>
-                  <Text
-                    style={[
-                      styles.segmentText,
-                      isSearchByPallet && styles.segmentTextActive,
-                    ]}>
-                    ID Pallet
-                  </Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  activeOpacity={0.85}
-                  style={[
-                    styles.segmentBtn,
-                    !isSearchByPallet && styles.segmentBtnActive,
-                  ]}
-                  onPress={() => {
-                    setIsSearchByPallet(false);
-                    setIdPallet('');
-                  }}>
-                  <Text
-                    style={[
-                      styles.segmentText,
-                      !isSearchByPallet && styles.segmentTextActive,
-                    ]}>
-                    Ubicación + Producto
-                  </Text>
-                </TouchableOpacity>
-              </View>
-
-              {isSearchByPallet ? (
-                <View style={styles.searchInputRow}>
-                  <View style={styles.inputWrap}>
-                    <MyIcon name="archive-outline" size={18} />
-                    <TextInput
-                      style={styles.input}
-                      placeholder="Escanea o escribe ID Pallet"
-                      placeholderTextColor="#94A3B8"
-                      value={idPallet}
-                      onChangeText={setIdPallet}
-                      onSubmitEditing={e =>
-                        handleSearch({
-                          pallet: e?.nativeEvent?.text ?? idPallet,
-                        })
-                      }
-                      returnKeyType="search"
-                      blurOnSubmit={false}
-                    />
-                  </View>
-                  <TouchableOpacity
-                    activeOpacity={0.85}
-                    style={styles.cameraButton}
-                    onPress={() => abrirCamara('idPallet')}>
-                    <MyIcon name="camera-outline" size={22} white />
-                  </TouchableOpacity>
-                </View>
-              ) : (
-                <>
-                  <View style={[styles.searchInputRow, { zIndex: 50 }]}>
-                    <View style={{ flex: 1 }}>
-                      <SelectUbicacion
-                        almacen={almacen}
-                        value={idUbicacion}
-                        onChangeText={setUbicacion}
-                        onSelect={ubiid => handleSearch({ ubicacion: ubiid })}
-                        onSubmitEditing={text =>
-                          handleSearch({ ubicacion: text ?? idUbicacion })
-                        }
-                        placeholder="Ubicación (3 letras para buscar)"
-                        inputStyle="search"
-                      />
-                    </View>
-                  </View>
-                  <View style={styles.searchInputRow}>
-                    <View style={styles.inputWrap}>
-                      <MyIcon name="cube-outline" size={18} />
-                      <TextInput
-                        style={styles.input}
-                        placeholder="ID Producto"
-                        placeholderTextColor="#94A3B8"
-                        value={idProducto}
-                        onChangeText={setIdProducto}
-                        onSubmitEditing={e =>
-                          handleSearch({
-                            producto: e?.nativeEvent?.text ?? idProducto,
-                          })
-                        }
-                        returnKeyType="search"
-                        blurOnSubmit={false}
-                      />
-                    </View>
-                    <TouchableOpacity
-                      activeOpacity={0.85}
-                      style={styles.cameraButton}
-                      onPress={() => abrirCamara('idProducto')}>
-                      <MyIcon name="camera-outline" size={22} white />
-                    </TouchableOpacity>
-                  </View>
-                </>
-              )}
-
-              <BottonTabBar
-                onSearchPress={() => handleSearch()}
-                onAddPress={handleMoverTodo}
-                onDeletePress={() => console.log('Delete Press Botton')}
-                buttonVisibility={{
-                  search: true,
-                  add: true,
-                  delete: false,
-                }}
+          {/* Consulta: empresa, almacén y qué buscar */}
+          <View style={styles.consulta}>
+            <View style={styles.zEmpresa}>
+              <Text style={styles.etiqueta}>EMPRESA</Text>
+              <SelectEmpresa
+                empresas={empresas}
+                onSelect={handleEmpresaSelect}
+                editableEmpresa={editableEmpresa}
+                hasError={empresaError}
               />
             </View>
 
+            <View style={styles.zAlmacen}>
+              <Text style={styles.etiqueta}>ALMACÉN</Text>
+              <SelectAlmacen
+                almacenes={almacenes}
+                onSelect={handleAlmacenSelect}
+                editable={editable}
+                hasError={almacenError}
+              />
+            </View>
 
+            <View>
+              <Text style={styles.etiqueta}>BUSCAR POR</Text>
+              <View style={styles.segmento} accessibilityRole="tablist">
+                {[
+                  { porPallet: true, label: 'ID Pallet', icon: 'archive-outline' },
+                  { porPallet: false, label: 'Ubicación + Producto', icon: 'pin-outline' },
+                ].map(op => {
+                  const activo = isSearchByPallet === op.porPallet;
+                  return (
+                    <Pressable
+                      key={op.label}
+                      accessibilityRole="tab"
+                      accessibilityState={{ selected: activo }}
+                      onPress={() => {
+                        setIsSearchByPallet(op.porPallet);
+                        if (op.porPallet) {
+                          setUbicacion('');
+                          setIdProducto('');
+                        } else {
+                          setIdPallet('');
+                        }
+                      }}
+                      style={({ pressed }) => [
+                        styles.segBtn,
+                        activo && styles.segBtnActivo,
+                        pressed && styles.presionado,
+                      ]}>
+                      <Icon name={op.icon} fill={activo ? T.accent : T.muted} style={styles.iconoSm} />
+                      <Text style={[styles.segTexto, activo && styles.segTextoActivo]} numberOfLines={1}>
+                        {op.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
 
-            {/* Cards */}
-            {isLoading ? (
-              <LoadingScreen />
-            ) : cambioUbicaciones.length > 0 ? (
+            {isSearchByPallet ? (
+              <View>
+                <Text style={styles.etiqueta}>ID PALLET</Text>
+                <CampoEscaneo
+                  icon="archive-outline"
+                  placeholder="Escanea o escribe ID Pallet"
+                  value={idPallet}
+                  onChangeText={setIdPallet}
+                  onSubmit={text => handleSearch({ pallet: text ?? idPallet })}
+                  onCamara={() => abrirCamara('idPallet')}
+                />
+              </View>
+            ) : (
               <>
-                <View style={styles.resultsHeader}>
-                  <View style={styles.countBadge}>
-                    <Text style={styles.countBadgeText}>
-                      {cambioUbicaciones.length}
-                    </Text>
-                  </View>
-                  <Text style={styles.resultsText}>
-                    Mostrando {page * PAGE_SIZE + 1}–
-                    {Math.min(
-                      (page + 1) * PAGE_SIZE,
-                      cambioUbicaciones.length,
-                    )}
-                  </Text>
+                <View style={styles.zUbicacion}>
+                  <Text style={styles.etiqueta}>UBICACIÓN</Text>
+                  <SelectUbicacion
+                    almacen={almacen}
+                    value={idUbicacion}
+                    onChangeText={setUbicacion}
+                    onSelect={ubiid => handleSearch({ ubicacion: ubiid })}
+                    onSubmitEditing={text => handleSearch({ ubicacion: text ?? idUbicacion })}
+                    placeholder="Ubicación (3 letras para buscar)"
+                    inputStyle="search"
+                  />
                 </View>
+                <View>
+                  <Text style={styles.etiqueta}>ID PRODUCTO</Text>
+                  <CampoEscaneo
+                    icon="cube-outline"
+                    placeholder="Escanea o escribe ID Producto"
+                    value={idProducto}
+                    onChangeText={setIdProducto}
+                    onSubmit={text => handleSearch({ producto: text ?? idProducto })}
+                    onCamara={() => abrirCamara('idProducto')}
+                  />
+                </View>
+              </>
+            )}
 
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ busy: isLoading, disabled: isLoading }}
+              disabled={isLoading}
+              onPress={() => handleSearch()}
+              style={({ pressed }) => [styles.btnPrimario, pressed && styles.presionado, isLoading && styles.deshabilitado]}>
+              <Icon name="search-outline" fill={T.onAccent} style={styles.icono} />
+              <Text style={styles.btnPrimarioTexto} numberOfLines={1}>
+                Buscar
+              </Text>
+            </Pressable>
+          </View>
+
+          {isLoading ? (
+            <LoadingScreen />
+          ) : cambioUbicaciones.length > 0 ? (
+            <>
+              <View style={styles.barraResultados}>
+                <Text style={styles.conteo}>
+                  <Text style={styles.conteoFuerte}>
+                    {primero}–{ultimo}
+                  </Text>{' '}
+                  de {cambioUbicaciones.length} registros
+                </Text>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Mover todos los registros a una ubicación"
+                  onPress={handleMoverTodo}
+                  style={({ pressed }) => [styles.moverTodo, pressed && styles.presionado]}>
+                  <Icon name="swap-outline" fill={T.accentInk} style={styles.iconoSm} />
+                  <Text style={styles.moverTodoTexto} numberOfLines={1}>
+                    Mover todo
+                  </Text>
+                </Pressable>
+              </View>
+
+              <View style={styles.lista}>
                 {cambioUbicaciones
                   .slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE)
                   .map((item, localIndex) => {
                     const index = page * PAGE_SIZE + localIndex;
                     return (
-                      <View key={index} style={styles.card}>
-                        {/* Header */}
-                        <View style={styles.cardHeader}>
-                          <View style={styles.cardIconWrap}>
-                            <MyIcon name="archive-outline" size={20} />
-                          </View>
-                          <View style={{ flex: 1 }}>
-                            <Text style={styles.cardIdLabel}>ID Pallet</Text>
-                            <Text style={styles.cardIdValue}>
-                              {item.racid || 'Sin id Pallet'}
+                      // zIndex descendente: el desplegable de una tarjeta queda sobre la siguiente
+                      <View key={index} style={[styles.tarjeta, { zIndex: 100 - localIndex }]}>
+                        {/* Encabezado: QUÉ tarima es */}
+                        <View style={styles.tHead}>
+                          <View style={styles.flex1}>
+                            <Text style={styles.etiqueta}>ID PALLET</Text>
+                            <Text style={styles.pallet} numberOfLines={1} adjustsFontSizeToFit>
+                              {item.racid || '—'}
                             </Text>
                           </View>
-                          <View style={styles.statusChip}>
-                            <Text style={styles.statusChipText}>
-                              {item.racineid || 'Sin estatus'}
-                            </Text>
+                          <View style={styles.alDerecha}>
+                            <Text style={styles.etiqueta}>ESTATUS</Text>
+                            <View style={styles.estatus}>
+                              <Text style={styles.estatusTexto} numberOfLines={1}>
+                                {item.racineid || 'Sin estatus'}
+                              </Text>
+                            </View>
                           </View>
                         </View>
-
-                        <View style={styles.cardDivider} />
 
                         {/* Producto */}
-                        <View style={styles.productBlock}>
-                          <Text style={styles.productName} numberOfLines={2}>
-                            {item.prdnombre}
+                        <View style={styles.seccion}>
+                          <Text style={styles.etiqueta}>CLAVE</Text>
+                          <Text style={styles.clave} numberOfLines={1}>
+                            {item.prdclave || '—'}
                           </Text>
-                          <View style={styles.keyChip}>
-                            <Text style={styles.keyChipText}>
-                              {item.prdclave}
-                            </Text>
-                          </View>
+                          <Text style={[styles.etiqueta, styles.sep]}>DESCRIPCIÓN</Text>
+                          <Text style={styles.nombre} numberOfLines={2}>
+                            {item.prdnombre || '—'}
+                          </Text>
                         </View>
 
-                        {/* Métricas */}
-                        <View style={styles.metricsRow}>
-                          <View
-                            style={[
-                              styles.metricBox,
-                              { backgroundColor: '#ECFDF5' },
-                            ]}>
-                            <Text
-                              style={[
-                                styles.metricValue,
-                                { color: '#047857' },
-                              ]}>
-                              {item.disponible}
+                        {/* Métricas: disponible (verde) y ubicación actual (azul) */}
+                        <View style={styles.metricas}>
+                          <View style={[styles.metrica, styles.metricaOk]}>
+                            <Text style={styles.etiqueta}>DISPONIBLE</Text>
+                            <Text style={[styles.metricaValor, styles.metricaValorOk]} numberOfLines={1} adjustsFontSizeToFit>
+                              {item.disponible ?? 0}
                             </Text>
-                            <Text style={styles.metricLabel}>DISPONIBLE</Text>
                           </View>
-                          <View
-                            style={[
-                              styles.metricBox,
-                              { backgroundColor: '#EFF6FF' },
-                            ]}>
-                            <Text
-                              style={[
-                                styles.metricValueSmall,
-                                { color: '#1D4ED8' },
-                              ]}
-                              numberOfLines={1}>
+                          <View style={[styles.metrica, styles.metricaUbi]}>
+                            <Text style={styles.etiqueta}>UBICACIÓN ACTUAL</Text>
+                            <Text style={[styles.metricaValor, styles.metricaValorUbi]} numberOfLines={1} adjustsFontSizeToFit>
                               {item.racubiid || '—'}
                             </Text>
-                            <Text style={styles.metricLabel}>UBICACIÓN</Text>
                           </View>
                         </View>
 
-                        {/* Detalles */}
-                        <View style={styles.detailsGrid}>
-                          <View style={styles.detailItem}>
-                            <Text style={styles.detailLabel}>LOTE</Text>
-                            <Text style={styles.detailValue}>
-                              {item.raclote || 'Sin lote'}
+                        {/* Datos */}
+                        <View style={styles.datos}>
+                          <Dato label="LOTE" value={item.raclote} vacio="Sin lote" />
+                          <Dato label="CADUCIDAD" value={formatoFecha(item.racfeccaducidad)} vacio="Sin fecha" />
+                        </View>
+
+                        {/* Mover */}
+                        <View style={styles.mover}>
+                          <View>
+                            <Text style={styles.etiqueta}>CANTIDAD A MOVER</Text>
+                            <View style={styles.campoCantidad}>
+                              <TextInput
+                                style={styles.inputCantidad}
+                                placeholder="0"
+                                placeholderTextColor={T.faint}
+                                keyboardType="numeric"
+                                value={item.cantidadMover}
+                                onChangeText={value => handleCantidadMoverChange(index, value)}
+                              />
+                              <Text style={styles.deDisponible}>de {item.disponible}</Text>
+                            </View>
+                          </View>
+
+                          <View style={styles.zDestino}>
+                            <Text style={styles.etiqueta}>NUEVA UBICACIÓN</Text>
+                            <SelectUbicacion
+                              almacen={almacen}
+                              value={item.ubicacionDestino}
+                              onChangeText={value => {
+                                handleInputChange(index, 'ubicacionDestino', value);
+                                setDestinoValidos(prev => ({ ...prev, [index]: false }));
+                              }}
+                              onSelect={ubiid => {
+                                handleInputChange(index, 'ubicacionDestino', ubiid);
+                                setDestinoValidos(prev => ({ ...prev, [index]: true }));
+                              }}
+                              onSubmitEditing={async text => {
+                                const val = (text ?? item.ubicacionDestino ?? '').trim();
+                                if (!val) return;
+                                handleInputChange(index, 'ubicacionDestino', val);
+                                const ok = await validateUbicacion(empresa, val);
+                                setDestinoValidos(prev => ({ ...prev, [index]: ok }));
+                                if (!ok) {
+                                  Alert.alert('Ubicación no encontrada', `La ubicación "${val}" no existe.`);
+                                }
+                              }}
+                              placeholder="Escribe 3 letras de la ubicación destino"
+                              inputStyle="form"
+                              hasValid={!!destinoValidos[index]}
+                            />
+                          </View>
+
+                          <Pressable
+                            accessibilityRole="button"
+                            onPress={() => handleSwap(index)}
+                            style={({ pressed }) => [styles.btnPrimario, pressed && styles.presionado]}>
+                            <Icon name="swap-outline" fill={T.onAccent} style={styles.icono} />
+                            <Text style={styles.btnPrimarioTexto} numberOfLines={1}>
+                              Mover a ubicación
                             </Text>
-                          </View>
-                          <View style={styles.detailItem}>
-                            <Text style={styles.detailLabel}>CADUCIDAD</Text>
-                            <Text style={styles.detailValue}>
-                              {item.racfeccaducidad
-                                ? new Date(
-                                    item.racfeccaducidad,
-                                  ).toLocaleDateString()
-                                : 'Sin fecha'}
-                            </Text>
-                          </View>
+                          </Pressable>
                         </View>
-
-                        <View style={styles.cardDivider} />
-
-                        {/* Sección aplicar movimiento */}
-                        <Text style={styles.sectionLabel}>
-                          Mover a nueva ubicación
-                        </Text>
-
-                        <View style={styles.fieldGroup}>
-                          <Text style={styles.fieldLabel}>Cantidad a mover</Text>
-                          <TextInput
-                            style={styles.formInput}
-                            placeholder="0"
-                            placeholderTextColor="#94A3B8"
-                            keyboardType="numeric"
-                            value={item.cantidadMover}
-                            onChangeText={value =>
-                              handleCantidadMoverChange(index, value)
-                            }
-                          />
-                        </View>
-
-                        <View style={[styles.fieldGroup, { zIndex: 100 - localIndex }]}>
-                          <Text style={styles.fieldLabel}>Nueva ubicación</Text>
-                          <SelectUbicacion
-                            almacen={almacen}
-                            value={item.ubicacionDestino}
-                            onChangeText={value => {
-                              handleInputChange(
-                                index,
-                                'ubicacionDestino',
-                                value,
-                              );
-                              setDestinoValidos(prev => ({...prev, [index]: false}));
-                            }}
-                            onSelect={ubiid => {
-                              handleInputChange(index, 'ubicacionDestino', ubiid);
-                              setDestinoValidos(prev => ({...prev, [index]: true}));
-                            }}
-                            onSubmitEditing={async text => {
-                              const val = (text ?? item.ubicacionDestino ?? '').trim();
-                              if (!val) return;
-                              handleInputChange(index, 'ubicacionDestino', val);
-                              const ok = await validateUbicacion(empresa, val);
-                              setDestinoValidos(prev => ({...prev, [index]: ok}));
-                              if (!ok) {
-                                Alert.alert(
-                                  'Ubicación no encontrada',
-                                  `La ubicación "${val}" no existe.`,
-                                );
-                              }
-                            }}
-                            placeholder="Escribe 3 letras de la ubicación destino"
-                            inputStyle="form"
-                            hasValid={!!destinoValidos[index]}
-                          />
-                        </View>
-
-                        <TouchableOpacity
-                          activeOpacity={0.85}
-                          style={styles.swapButton}
-                          onPress={() => handleSwap(index)}>
-                          <MyIcon name="swap-outline" size={20} white />
-                          <Text style={styles.swapButtonText}>
-                            Mover a ubicación
-                          </Text>
-                        </TouchableOpacity>
                       </View>
                     );
                   })}
-
-                <View style={styles.paginationContainer}>
-                  <TouchableOpacity
-                    activeOpacity={0.85}
-                    style={[
-                      styles.pageButton,
-                      page <= 0 && styles.pageButtonDisabled,
-                    ]}
-                    disabled={page <= 0}
-                    onPress={() => setPage(page - 1)}>
-                    <Text style={styles.pageButtonText}>‹ Anterior</Text>
-                  </TouchableOpacity>
-                  <View style={styles.pageInfoWrap}>
-                    <Text style={styles.pageInfoNumber}>{page + 1}</Text>
-                    <Text style={styles.pageInfoTotal}>
-                      de{' '}
-                      {Math.max(
-                        1,
-                        Math.ceil(cambioUbicaciones.length / PAGE_SIZE),
-                      )}
-                    </Text>
-                  </View>
-                  <TouchableOpacity
-                    activeOpacity={0.85}
-                    style={[
-                      styles.pageButton,
-                      (page + 1) * PAGE_SIZE >= cambioUbicaciones.length &&
-                        styles.pageButtonDisabled,
-                    ]}
-                    disabled={
-                      (page + 1) * PAGE_SIZE >= cambioUbicaciones.length
-                    }
-                    onPress={() => setPage(page + 1)}>
-                    <Text style={styles.pageButtonText}>Siguiente ›</Text>
-                  </TouchableOpacity>
-                </View>
-              </>
-            ) : (
-              <View style={styles.emptyState}>
-                <View style={styles.emptyIconWrap}>
-                  <MyIcon name="pin-outline" size={32} />
-                </View>
-                <Text style={styles.emptyTitle}>Sin resultados</Text>
-                <Text style={styles.emptySubtitle}>
-                  Selecciona empresa/almacén y busca por pallet o ubicación.
-                </Text>
               </View>
-            )}
 
-
-
-          </View>
+              {totalPaginas > 1 && (
+                <View style={styles.paginacion}>
+                  <BotonPagina
+                    icon="arrow-ios-back-outline"
+                    label="Página anterior"
+                    disabled={page <= 0}
+                    onPress={() => setPage(page - 1)}
+                  />
+                  <Text style={styles.paginaTexto}>
+                    Página <Text style={styles.paginaFuerte}>{page + 1}</Text> de {totalPaginas}
+                  </Text>
+                  <BotonPagina
+                    icon="arrow-ios-forward-outline"
+                    label="Página siguiente"
+                    disabled={!hayMas}
+                    onPress={() => setPage(page + 1)}
+                  />
+                </View>
+              )}
+            </>
+          ) : (
+            <View style={styles.vacio}>
+              <Icon name="pin-outline" fill={T.faint} style={styles.vacioIcono} />
+              <Text style={styles.vacioTitulo}>Sin resultados</Text>
+              <Text style={styles.vacioTexto}>
+                Elige empresa y almacén, y busca por ID Pallet o por ubicación y producto.
+              </Text>
+            </View>
+          )}
         </ScrollView>
       </Layout>
     </MainLayout>
   );
-
 };
 
+/* ---------------------------------------------------------------- Piezas */
+
+const formatoFecha = (v: unknown) => {
+  if (!v) return '';
+  const d = new Date(String(v));
+  return isNaN(d.getTime()) ? String(v) : d.toLocaleDateString();
+};
+
+const CampoEscaneo = ({
+  icon,
+  placeholder,
+  value,
+  onChangeText,
+  onSubmit,
+  onCamara,
+}: {
+  icon: string;
+  placeholder: string;
+  value: string;
+  onChangeText: (t: string) => void;
+  onSubmit: (text?: string) => void;
+  onCamara: () => void;
+}) => (
+  <View style={styles.campo}>
+    <Icon name={icon} fill={T.faint} style={styles.icono} />
+    <TextInput
+      style={styles.input}
+      placeholder={placeholder}
+      placeholderTextColor={T.faint}
+      value={value}
+      onChangeText={onChangeText}
+      onSubmitEditing={e => onSubmit(e?.nativeEvent?.text)}
+      returnKeyType="search"
+      autoCapitalize="characters"
+      autoCorrect={false}
+      blurOnSubmit={false}
+    />
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Escanear con la cámara"
+      onPress={onCamara}
+      hitSlop={6}
+      style={({ pressed }) => [styles.escanear, pressed && styles.presionado]}>
+      <Icon name="camera-outline" fill={T.accent} style={styles.icono} />
+    </Pressable>
+  </View>
+);
+
+const Dato = ({
+  label,
+  value,
+  vacio = '—',
+  mono,
+  grande,
+  tono,
+}: {
+  label: string;
+  value?: string | null;
+  vacio?: string;
+  mono?: boolean;
+  grande?: boolean;
+  tono?: 'ok';
+}) => (
+  <View style={styles.dato}>
+    <Text style={styles.etiqueta}>{label}</Text>
+    <Text
+      style={[
+        styles.datoValor,
+        grande && styles.datoGrande,
+        mono && styles.datoMono,
+        tono === 'ok' && styles.datoOk,
+        !value && styles.datoVacio,
+      ]}
+      numberOfLines={1}
+      adjustsFontSizeToFit={grande}>
+      {value || vacio}
+    </Text>
+  </View>
+);
+
+const BotonPagina = ({
+  icon,
+  label,
+  disabled,
+  onPress,
+}: {
+  icon: string;
+  label: string;
+  disabled: boolean;
+  onPress: () => void;
+}) => (
+  <Pressable
+    accessibilityRole="button"
+    accessibilityLabel={label}
+    accessibilityState={{ disabled }}
+    disabled={disabled}
+    onPress={onPress}
+    style={({ pressed }) => [styles.pagBtn, pressed && styles.presionado, disabled && styles.deshabilitado]}>
+    <Icon name={icon} fill={T.ink} style={styles.icono} />
+  </Pressable>
+);
+
+/* Hallmark · pre-emit critique: P4 H5 E4 S5 R4 V4
+ * Hallmark · redesign · screen: Cambio de Ubicación · genre: modern-minimal · theme: app (seylMovil light, tokens de theme.ts)
+ * tone: utilitarian · structure: consulta etiquetada → conteo + "Mover todo" → tarjetas (pallet · producto · datos · bloque mover con ruta origen→destino) → paginación
+ * states: default · pressed · disabled · loading · empty · destino validado (SelectUbicacion)
+ * Tarjetas sin overflow/elevation a propósito: el desplegable de SelectUbicacion es absoluto y debe salir de la tarjeta.
+ */
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    paddingTop: 16,
-  },
-  pageHeader: {
+  screen: { flex: 1, backgroundColor: T.sunken },
+  scroll: { padding: T.space.lg, paddingBottom: T.space.xl, gap: T.space.md },
+  flex1: { flex: 1, minWidth: 0 },
+  icono: { width: 20, height: 20 },
+  iconoSm: { width: 16, height: 16 },
+  presionado: { opacity: 0.75 },
+  deshabilitado: { opacity: 0.4 },
+  etiqueta: { fontSize: 10, fontWeight: '700', letterSpacing: 0.8, color: T.muted, marginBottom: 2 },
+  sep: { marginTop: T.space.sm },
+
+  /* Botones */
+  btnPrimario: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    marginBottom: 16,
-    paddingHorizontal: 4,
+    justifyContent: 'center',
+    gap: T.space.sm,
+    minHeight: 52,
+    paddingHorizontal: T.space.lg,
+    borderRadius: T.radius.md,
+    backgroundColor: T.accent,
   },
-  pageHeaderIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    backgroundColor: '#2563EB',
+  btnPrimarioTexto: { fontSize: 15, fontWeight: '700', color: T.onAccent },
+  btnSecundario: {
+    minHeight: 52,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: '#2563EB',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 4,
-  },
-  pageTitle: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: '#0F172A',
-    letterSpacing: -0.3,
-  },
-  pageSubtitle: {
-    fontSize: 12,
-    color: '#64748B',
-    marginTop: 2,
-  },
-  searchCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    padding: 14,
-    marginBottom: 18,
+    borderRadius: T.radius.md,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    elevation: 2,
+    borderColor: T.lineStrong,
+    backgroundColor: T.surface,
   },
-  segmentedRow: {
-    flexDirection: 'row',
-    backgroundColor: '#F1F5F9',
-    borderRadius: 10,
-    padding: 4,
-    marginBottom: 12,
-  },
-  segmentBtn: {
-    flex: 1,
-    paddingVertical: 8,
-    alignItems: 'center',
-    borderRadius: 8,
-  },
-  segmentBtnActive: {
-    backgroundColor: '#FFFFFF',
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.08,
-    shadowRadius: 3,
-    elevation: 1,
-  },
-  segmentText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#64748B',
-  },
-  segmentTextActive: {
-    color: '#0F172A',
-  },
-  searchInputRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    marginBottom: 10,
-  },
-  inputWrap: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#F8FAFC',
+  btnSecundarioTexto: { fontSize: 15, fontWeight: '700', color: T.ink },
+
+  /* Modal mover todo */
+  modalFondo: { flex: 1, backgroundColor: T.scrim, justifyContent: 'center', padding: T.space.lg },
+  modalCaja: { gap: T.space.md, padding: T.space.lg, borderRadius: T.radius.lg, backgroundColor: T.surface },
+  modalTitulo: { fontSize: 18, fontWeight: '800', color: T.ink },
+  modalTexto: { fontSize: 14, lineHeight: 20, color: T.inkSoft },
+  modalFuerte: { fontWeight: '700', color: T.ink },
+  modalBotones: { flexDirection: 'row', gap: T.space.sm },
+  zModal: { zIndex: 10 },
+
+  /* Consulta */
+  consulta: {
+    gap: T.space.md,
+    padding: T.space.md,
+    borderRadius: T.radius.lg,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    height: 46,
+    borderColor: T.line,
+    backgroundColor: T.surface,
+    zIndex: 200,
   },
-  cameraButton: {
-    width: 46,
-    height: 46,
-    backgroundColor: '#0F172A',
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderRadius: 12,
+  zEmpresa: { zIndex: 4000 },
+  zAlmacen: { zIndex: 3000 },
+  zUbicacion: { zIndex: 50 },
+  segmento: {
+    flexDirection: 'row',
+    padding: T.space.xs,
+    gap: T.space.xs,
+    borderRadius: T.radius.md,
+    backgroundColor: T.tint,
   },
-  resultsHeader: {
+  segBtn: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    marginBottom: 12,
-    marginTop: 4,
-    paddingHorizontal: 4,
-  },
-  countBadge: {
-    minWidth: 32,
-    height: 24,
-    paddingHorizontal: 8,
-    borderRadius: 12,
-    backgroundColor: '#DBEAFE',
-    alignItems: 'center',
     justifyContent: 'center',
+    gap: T.space.xs,
+    minHeight: 44,
+    paddingHorizontal: T.space.xs,
+    borderRadius: T.radius.sm,
   },
-  countBadgeText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#1D4ED8',
-  },
-  resultsText: {
-    fontSize: 13,
-    color: '#64748B',
-    fontWeight: '500',
-  },
-  cardHeader: {
+  segBtnActivo: { backgroundColor: T.surface, borderWidth: 1, borderColor: T.line },
+  segTexto: { flexShrink: 1, fontSize: 13, fontWeight: '600', color: T.muted },
+  segTextoActivo: { color: T.accentInk, fontWeight: '700' },
+  campo: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: T.space.sm,
+    minHeight: 48,
+    paddingLeft: T.space.md,
+    borderRadius: T.radius.md,
+    borderWidth: 1,
+    borderColor: T.lineStrong,
+    backgroundColor: T.surface,
   },
-  cardIconWrap: {
-    width: 40,
-    height: 40,
-    borderRadius: 10,
-    backgroundColor: '#EFF6FF',
-    alignItems: 'center',
+  input: { flex: 1, minWidth: 0, fontFamily: T.mono, fontSize: 15, color: T.ink, paddingVertical: T.space.sm },
+  escanear: {
+    alignSelf: 'stretch',
     justifyContent: 'center',
+    paddingHorizontal: T.space.md,
+    borderLeftWidth: 1,
+    borderLeftColor: T.line,
   },
-  cardIdLabel: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: '#94A3B8',
-    letterSpacing: 0.8,
+
+  /* Resultados */
+  barraResultados: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: T.space.md,
+    paddingLeft: T.space.xs,
   },
-  cardIdValue: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: '#0F172A',
-    marginTop: 1,
+  conteo: { flexShrink: 1, fontSize: 13, color: T.muted },
+  conteoFuerte: { fontWeight: '700', color: T.ink, fontVariant: ['tabular-nums'] },
+  moverTodo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: T.space.xs,
+    minHeight: 40,
+    paddingHorizontal: T.space.md,
+    borderRadius: T.radius.pill,
+    borderWidth: 1,
+    borderColor: T.accent,
+    backgroundColor: T.accentSoft,
   },
-  statusChip: {
-    backgroundColor: '#F1F5F9',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 8,
+  moverTodoTexto: { fontSize: 13, fontWeight: '700', color: T.accentInk },
+
+  /* Tarjeta */
+  lista: { gap: T.space.md },
+  tarjeta: {
+    borderRadius: T.radius.lg,
+    borderWidth: 1,
+    borderColor: T.lineStrong,
+    backgroundColor: T.surface,
   },
-  statusChipText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#334155',
-    letterSpacing: 0.3,
+  tHead: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: T.space.md,
+    paddingVertical: T.space.md,
+    paddingHorizontal: T.space.lg,
+    backgroundColor: T.accentSoft,
+    borderTopLeftRadius: T.radius.lg - 1,
+    borderTopRightRadius: T.radius.lg - 1,
+    borderBottomWidth: 1,
+    borderBottomColor: T.line,
   },
-  cardDivider: {
-    height: 1,
-    backgroundColor: '#F1F5F9',
-    marginVertical: 12,
-  },
-  productBlock: {
-    marginBottom: 12,
-  },
-  productName: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#0F172A',
-    marginBottom: 6,
-    lineHeight: 19,
-  },
-  keyChip: {
-    alignSelf: 'flex-start',
-    backgroundColor: '#F1F5F9',
-    paddingHorizontal: 8,
+  alDerecha: { alignItems: 'flex-end', maxWidth: '45%' },
+  pallet: { fontFamily: T.mono, fontSize: 22, fontWeight: '800', color: T.accentInk },
+  estatus: {
+    paddingHorizontal: T.space.sm,
     paddingVertical: 2,
-    borderRadius: 6,
+    borderRadius: T.radius.pill,
+    backgroundColor: T.surface,
+    borderWidth: 1,
+    borderColor: T.line,
   },
-  keyChipText: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: '#334155',
-    letterSpacing: 0.3,
-  },
-  metricsRow: {
+  estatusTexto: { fontSize: 12, fontWeight: '700', color: T.inkSoft },
+
+  seccion: { paddingHorizontal: T.space.lg, paddingTop: T.space.md },
+  clave: { fontFamily: T.mono, fontSize: 16, fontWeight: '700', color: T.ink },
+  nombre: { fontSize: 15, lineHeight: 20, fontWeight: '700', color: T.ink },
+
+  metricas: {
     flexDirection: 'row',
-    gap: 8,
-    marginBottom: 14,
+    gap: T.space.sm,
+    paddingHorizontal: T.space.lg,
+    paddingTop: T.space.md,
   },
-  metricBox: {
+  metrica: {
     flex: 1,
-    paddingVertical: 10,
-    paddingHorizontal: 8,
-    borderRadius: 10,
+    minWidth: 0,
     alignItems: 'center',
+    paddingVertical: T.space.md,
+    paddingHorizontal: T.space.sm,
+    borderRadius: T.radius.md,
   },
-  metricValue: {
-    fontSize: 18,
-    fontWeight: '800',
-  },
-  metricValueSmall: {
-    fontSize: 14,
-    fontWeight: '800',
-  },
-  metricLabel: {
-    fontSize: 9,
-    fontWeight: '700',
-    color: '#64748B',
-    letterSpacing: 0.6,
-    marginTop: 2,
-  },
-  detailsGrid: {
+  metricaOk: { backgroundColor: T.okSoft },
+  metricaUbi: { backgroundColor: T.accentSoft },
+  metricaValor: { fontSize: 22, fontWeight: '800', marginTop: 2 },
+  metricaValorOk: { color: T.ok, fontVariant: ['tabular-nums'] },
+  metricaValorUbi: { color: T.accentInk, fontFamily: T.mono },
+
+  datos: {
     flexDirection: 'row',
     flexWrap: 'wrap',
+    rowGap: T.space.md,
+    marginTop: T.space.md,
+    paddingVertical: T.space.md,
+    paddingHorizontal: T.space.lg,
+    borderTopWidth: 1,
+    borderTopColor: T.line,
   },
-  detailItem: {
-    width: '50%',
-    paddingVertical: 4,
-    paddingRight: 8,
-  },
-  detailLabel: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: '#94A3B8',
-    letterSpacing: 0.8,
-    marginBottom: 2,
-  },
-  detailValue: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#1E293B',
-  },
-  sectionLabel: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: '#0F172A',
-    marginBottom: 10,
-    letterSpacing: -0.1,
-  },
-  fieldGroup: {
-    marginBottom: 12,
-  },
-  fieldLabel: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#475569',
-    letterSpacing: 0.4,
-    marginBottom: 6,
-  },
-  formInput: {
-    backgroundColor: '#F8FAFC',
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 14,
-    color: '#0F172A',
-  },
-  swapButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    backgroundColor: '#16A34A',
-    paddingVertical: 12,
-    borderRadius: 12,
-    marginTop: 4,
-    shadowColor: '#16A34A',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 6,
-    elevation: 3,
-  },
-  swapButtonText: {
-    color: '#FFFFFF',
-    fontWeight: '800',
-    fontSize: 14,
-    letterSpacing: 0.2,
-  },
-  pageInfoWrap: {
-    alignItems: 'center',
-  },
-  pageInfoNumber: {
-    fontSize: 18,
-    color: '#0F172A',
-    fontWeight: '800',
-  },
-  pageInfoTotal: {
-    fontSize: 11,
-    color: '#94A3B8',
-    marginTop: -2,
-  },
-  emptyState: {
-    alignItems: 'center',
-    paddingVertical: 48,
-    paddingHorizontal: 24,
-  },
-  emptyIconWrap: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: '#F1F5F9',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 14,
-  },
-  emptyTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#0F172A',
-    marginBottom: 4,
-  },
-  emptySubtitle: {
-    fontSize: 13,
-    color: '#64748B',
-    textAlign: 'center',
-  },
-  switchContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 20,
-  },
-  switchText: {
-    flex: 1,
-    fontSize: 16,
-    color: '#333',
-  },
-  searchContainer: {
-    marginBottom: 20,
-  },
-  toggleContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 15, // Espaciado debajo del toggle
-  },
-  toggleLabel: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: '#333',
-  },
-  singleInputContainer: {
-    flexDirection: 'column',
-    marginBottom: 15,
-  },
-  doubleInputContainer: {
-    flexDirection: 'column',
-    marginBottom: 15,
-  },
-  wideInput: {
-    width: '90%',
-    borderWidth: 1,
-    borderColor: '#ccc',
-    borderRadius: 5,
-    padding: 10,
-    backgroundColor: '#fff',
-    fontSize: 14,
-  },
-  input: {
-    flex: 1,
-    fontSize: 14,
-    color: '#0F172A',
-    marginLeft: 6,
-    padding: 0,
-  },
-  buttonGroup: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    marginTop: 10,
-  },
-  primaryButton: {
-    width: 40,
-    height: 40,
-    backgroundColor: '#007bff',
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderRadius: 5,
-    marginLeft: 5,
-  },
-  primaryButtonText: {
-    color: '#fff',
-    fontWeight: 'bold',
-    fontSize: 16,
-  },
-  secondaryButton: {
-    width: 40,
-    height: 40,
-    backgroundColor: '#6c757d',
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderRadius: 5,
-    marginRight: 5,
-  },
-  secondaryButtonText: {
-    color: '#fff',
-    fontWeight: 'bold',
-    fontSize: 16,
-  },
-  card: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    padding: 16,
-    marginBottom: 14,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.06,
-    shadowRadius: 12,
-    elevation: 3,
-  },
-  detailsContainer: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginTop: 10,
-  },
-  column: {
-    flex: 1,
-  },
-  detailGroup: {
-    marginBottom: 10,
-  },
-  label: {
-    fontSize: 12,
-    color: '#888',
-    marginBottom: 2,
-  },
-  value: {
-    fontSize: 14,
-    color: '#333',
-  },
-  inputContainer: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginTop: 20,
-  },
-  inputGroup: {
-    marginRight: 10,
-  },
-  addButton: {
-    position: 'absolute',
-    bottom: 390,
-    right: 20,
-    backgroundColor: '#5cb85c',
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  dato: { width: '50%', paddingRight: T.space.sm },
+  datoValor: { fontSize: 14, fontWeight: '600', color: T.ink },
+  datoGrande: { fontSize: 20, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  datoMono: { fontFamily: T.mono },
+  datoOk: { color: T.ok },
+  datoVacio: { color: T.faint, fontWeight: '500' },
 
-
-  modalContainer: {
-    flex: 1,
-    justifyContent: 'center',
+  /* Bloque mover */
+  mover: {
+    gap: T.space.md,
+    padding: T.space.lg,
+    backgroundColor: T.sunken,
+    borderTopWidth: 1,
+    borderTopColor: T.line,
+    borderBottomLeftRadius: T.radius.lg - 1,
+    borderBottomRightRadius: T.radius.lg - 1,
+  },
+  campoCantidad: {
+    flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
-  },
-  modalContent: {
-    width: '80%',
-    backgroundColor: 'white',
-    borderRadius: 10,
-    padding: 20,
-    alignItems: 'center',
-  },
-  modalTitle: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    marginBottom: 10,
-  },
-  inputModal: {
-    width: '100%',
+    gap: T.space.sm,
+    minHeight: 48,
+    paddingHorizontal: T.space.md,
+    borderRadius: T.radius.md,
     borderWidth: 1,
-    borderColor: '#ccc',
-    borderRadius: 5,
-    padding: 10,
-    marginBottom: 20,
+    borderColor: T.lineStrong,
+    backgroundColor: T.surface,
   },
-  modalButtons: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    width: '100%',
-  },
-  cancelButton: {
-    backgroundColor: 'red',
-    padding: 10,
-    borderRadius: 5,
-    marginRight: 10,
-  },
-  cancelButtonText: {
-    color: 'white',
-  },
-  confirmButton: {
-    backgroundColor: 'green',
-    padding: 10,
-    borderRadius: 5,
-  },
-  confirmButtonText: {
-    color: 'white',
-  },
-  selectRow: {
-    zIndex: 3000, // ZIndex alto para los primeros dos selects
-    elevation: 3000, // Elevation alto para Android
-  },
-  selectRowLower: {
-    zIndex: 2000, // ZIndex más bajo para los selects inferiores
-    elevation: 2000, // Elevation más bajo para Android
-  },
-  row: {
-    flexDirection: 'row',
-    marginBottom: 15,
-  },
-  totalText: {
-    fontSize: 14,
-    color: '#333',
-    marginBottom: 10,
-    fontWeight: '600',
-  },
-  paginationContainer: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: 15,
-    marginBottom: 20,
-    paddingHorizontal: 5,
-  },
-  pageButton: {
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-    backgroundColor: '#2563EB',
-    borderRadius: 10,
-  },
-  pageButtonDisabled: {
-    backgroundColor: '#CBD5E1',
-  },
-  pageButtonText: {
-    color: '#FFFFFF',
+  inputCantidad: {
+    flex: 1,
+    minWidth: 0,
+    fontFamily: T.mono,
+    fontSize: 18,
     fontWeight: '700',
-    fontSize: 13,
+    color: T.ink,
+    paddingVertical: T.space.sm,
   },
-  pageInfo: {
-    fontSize: 14,
-    color: '#333',
-    fontWeight: '600',
+  deDisponible: { fontSize: 13, color: T.muted, fontVariant: ['tabular-nums'] },
+  zDestino: { zIndex: 10 },
+
+  /* Paginación */
+  paginacion: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: T.space.xs,
   },
+  pagBtn: {
+    width: 48,
+    height: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: T.radius.md,
+    borderWidth: 1,
+    borderColor: T.lineStrong,
+    backgroundColor: T.surface,
+  },
+  paginaTexto: { fontSize: 14, color: T.muted },
+  paginaFuerte: { fontWeight: '700', color: T.ink, fontVariant: ['tabular-nums'] },
+
+  /* Vacío */
+  vacio: { alignItems: 'center', gap: T.space.xs, paddingVertical: 48, paddingHorizontal: T.space.xl },
+  vacioIcono: { width: 32, height: 32, marginBottom: T.space.sm },
+  vacioTitulo: { fontSize: 16, fontWeight: '700', color: T.ink },
+  vacioTexto: { fontSize: 13, color: T.muted, textAlign: 'center' },
 });

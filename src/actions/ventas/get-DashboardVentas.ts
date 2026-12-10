@@ -6,52 +6,33 @@ interface Params {
   almacen: string;
   fechafin: string; // dd-MM-yyyy
   diasAtras: string | number;
-  estatus?: string;
-  cliente?: string;
-  tipoDoc?: string;
-  serieForm?: string;
-  contrato?: string;
-  tipocom?: string;
-  busqBnd?: string | number;
 }
 
 // El backend manda "" en vez de [] cuando no hay datos.
 const asArray = <T,>(v: unknown): T[] => (Array.isArray(v) ? v : []);
 const asNumber = (v: unknown) => Number(v) || 0;
 
-export const getDashboardVentas = async (params: Params): Promise<Dashboard> => {
-  const {
+export const getDashboardVentas = async ({
+  empresa,
+  almacen,
+  fechafin,
+  diasAtras,
+}: Params): Promise<Dashboard> => {
+  // tipocom va fijo en "I" como en el web (CentralVenta); sin él el servicio
+  // no regresa los datos correctos. Los filtros vacíos no se envían.
+  const query = Object.entries({
     empresa,
     almacen,
     fechafin,
-    diasAtras,
-    estatus = '',
-    cliente = '',
-    tipoDoc = '',
-    serieForm = '',
-    contrato = '',
-    // Fijos igual que el web: sin tipocom/busqBnd el backend responde incompleto.
-    tipocom = 'I',
-    busqBnd = 15,
-  } = params;
-
-  const url =
-    `/dashboards/ventas/?empresa=${empresa}` +
-    `&almacen=${almacen}` +
-    `&fechafin=${fechafin}` +
-    `&diasatras=${diasAtras}` +
-    `&estatus=${estatus}` +
-    `&cliente=${cliente}` +
-    `&tipoDoc=${tipoDoc}` +
-    `&serieForm=${serieForm}` +
-    `&contrato=${contrato}` +
-    `&tipocom=${tipocom}` +
-    `&busqBnd=${busqBnd}`;
+    diasatras: diasAtras,
+    tipocom: 'I',
+  })
+    .map(([key, value]) => `${key}=${encodeURIComponent(String(value))}`)
+    .join('&');
+  const url = `/dashboards/ventas/?${query}`;
 
   try {
-    console.log('getDashboardVentas URL:', url);
     const { data } = await loginApi.get<Dashboard>(url);
-    console.log('getDashboardVentas response:', JSON.stringify(data));
 
     // Normaliza arreglos para que la vista no truene si alguno viene vacío/null.
     return {

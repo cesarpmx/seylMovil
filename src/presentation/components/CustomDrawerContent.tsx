@@ -81,6 +81,9 @@ const nameIconOverride: Record<string, string> = {
   'ventas': 'trending-up-outline',
   'central ventas': 'bar-chart-outline',
   'central de ventas': 'bar-chart-outline',
+  'cobranza': 'credit-card-outline',
+  'reporte cobranza': 'credit-card-outline',
+  'reporte de cobranza': 'credit-card-outline',
 };
 
 // (2) Iconos por RUTA para módulos hoja con pantalla real
@@ -100,6 +103,8 @@ const routeIconFallback: Record<string, string> = {
   '/almacen/bitacora/': 'book-open-outline',
   '/almacen/embarque/verificarqr/': 'car-outline',
   '/finanzas/reporteventas': 'bar-chart-outline',
+  '/finanzas/reportecobranza': 'credit-card-outline',
+  '/finanzas/reportecobranza/': 'credit-card-outline',
 };
 
 // (4) Icono genérico para padres sin resolución previa
